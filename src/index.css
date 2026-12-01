@@ -1315,6 +1315,11 @@ a.tb-btn {
   --tone-bg: #fef9c3;
 }
 
+.nav-item[data-page='adjust'] {
+  --tone: #e11d48;
+  --tone-bg: #ffe4e6;
+}
+
 .nav-item[data-page='history'] {
   --tone: #10b981;
   --tone-bg: #d1fae5;
@@ -3160,4 +3165,57 @@ td.col-stock.stock-out b {
   .sales-table {
     --thumb-w: 62px;
   }
+}
+
+/* หน้าปรับยอดสินค้า: ปุ่มเลือกเพิ่ม / ลด */
+.adjust-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adjust-toggle label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.adjust-toggle input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.adjust-toggle label:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.adjust-toggle .adj-add.on {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  color: var(--ok);
+}
+
+.adjust-toggle .adj-remove.on {
+  border-color: var(--out);
+  background: color-mix(in srgb, var(--out) 12%, transparent);
+  color: var(--out);
+}
+
+.adj-delta {
+  font-weight: 700;
+}
+
+.adj-delta.add {
+  color: var(--ok);
+}
+
+.adj-delta.remove {
+  color: var(--out);
 }

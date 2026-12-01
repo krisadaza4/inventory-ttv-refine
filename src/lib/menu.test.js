@@ -8,7 +8,7 @@ describe('getMenu', () => {
   it('admin เห็นทุกหน้า แบ่ง 2 กลุ่ม', () => {
     const menu = getMenu(ROLE.ADMIN)
     expect(menu.map((group) => group.label)).toEqual(['งานประจำวัน', 'ผู้ดูแล'])
-    expect(pagesOf(menu)).toEqual([PAGE.PRODUCTS, PAGE.MOVE, PAGE.HISTORY, PAGE.SALES, PAGE.MANAGE])
+    expect(pagesOf(menu)).toEqual([PAGE.PRODUCTS, PAGE.MOVE, PAGE.ADJUST, PAGE.HISTORY, PAGE.SALES, PAGE.MANAGE])
   })
 
   it('Store/QC เห็นทุกหน้าเหมือน admin', () => {
@@ -23,7 +23,7 @@ describe('getMenu', () => {
     }
   })
 
-  it('staff ไม่เห็นกลุ่มผู้ดูแล', () => {
+  it('staff ไม่เห็นกลุ่มผู้ดูแลและหน้าปรับยอด', () => {
     const menu = getMenu(ROLE.STAFF)
     expect(menu.map((group) => group.label)).toEqual(['งานประจำวัน'])
     expect(pagesOf(menu)).toEqual([PAGE.PRODUCTS, PAGE.MOVE, PAGE.HISTORY, PAGE.SALES])
@@ -38,5 +38,6 @@ describe('getPageInfo', () => {
   it('คืนชื่อหน้าและกลุ่มสำหรับ breadcrumb', () => {
     expect(getPageInfo(PAGE.MANAGE)).toMatchObject({ label: 'จัดการสินค้า', group: 'ผู้ดูแล' })
     expect(getPageInfo(PAGE.PRODUCTS)).toMatchObject({ label: 'สินค้าคงคลัง', group: 'งานประจำวัน' })
+    expect(getPageInfo(PAGE.ADJUST)).toMatchObject({ label: 'ปรับยอดสินค้า', group: 'งานประจำวัน' })
   })
 })

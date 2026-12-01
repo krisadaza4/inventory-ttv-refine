@@ -70,7 +70,8 @@ export default function MovementPage({
   // แผงรับเข้าหลายรายการ (เหมือนในหน้าสินค้าคงคลัง)
   const [receiveOpen, setReceiveOpen] = useState(false)
 
-  const types = allowedMovementTypes(role)
+  // ปรับยอดย้ายไปหน้า "ปรับยอดสินค้า" แล้ว
+  const types = allowedMovementTypes(role).filter((t) => t !== MOVEMENT_TYPE.ADJUST)
   const product = products.find((p) => p.id === productId) ?? null
   // สินค้าที่เลือกอยู่แสดงเสมอ แม้ไม่ตรงคำค้น
   // ค้นหาแล้วกดเลือกจากรายการที่ขึ้นใต้ช่อง (แบบเดียวกับเบิกออกหลายรายการ) แสดงไม่เกิน MAX_PICKS รายการ

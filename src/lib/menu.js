@@ -1,8 +1,9 @@
-import { canManageProducts, canRecordMovements } from './roles.js'
+import { canAdjust, canManageProducts, canRecordMovements } from './roles.js'
 
 export const PAGE = {
   PRODUCTS: 'products',
   MOVE: 'move',
+  ADJUST: 'adjust',
   HISTORY: 'history',
   SALES: 'sales',
   MANAGE: 'manage',
@@ -15,6 +16,7 @@ const MENU = [
     items: [
       { page: PAGE.PRODUCTS, label: 'สินค้าคงคลัง', short: 'สินค้า', icon: '▦' },
       { page: PAGE.MOVE, label: 'รับเข้า / เบิกออก', short: 'รับ/เบิก', icon: '⇄', recordOnly: true },
+      { page: PAGE.ADJUST, label: 'ปรับยอดสินค้า', short: 'ปรับยอด', icon: '±', adjustOnly: true },
       { page: PAGE.HISTORY, label: 'ประวัติการเคลื่อนไหว', short: 'ประวัติ', icon: '☰' },
       { page: PAGE.SALES, label: 'ยอดขายรายเดือน', short: 'ยอดขาย', icon: '▤' },
     ],
@@ -27,9 +29,13 @@ const MENU = [
 ]
 
 // adminOnly = กลุ่มของผู้จัดการสินค้า (admin / Store/QC) recordOnly = หน้าที่ใช้บันทึกรายการ (ดูอย่างเดียวไม่เห็น)
+// adjustOnly = หน้าปรับยอด (admin / Store/QC)
 export function getMenu(role) {
   return MENU.filter((group) => !group.adminOnly || canManageProducts(role))
-    .map((group) => ({ ...group, items: group.items.filter((item) => !item.recordOnly || canRecordMovements(role)) }))
+    .map((group) => ({ ...group, items: group.items.filter(
+        (item) => (!item.recordOnly || canRecordMovements(role)) && (!item.adjustOnly || canAdjust(role)),
+      ),
+    }))
     .filter((group) => group.items.length > 0)
 }
 

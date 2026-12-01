@@ -20,6 +20,7 @@ import { getInitialTheme, saveTheme, toggleTheme } from './lib/theme.js'
 
 // หน้าแรก (สินค้า) โหลดพร้อมแอป หน้าอื่นโหลดเมื่อเปิดครั้งแรก
 const MovementPage = lazyPage(() => import('./components/MovementPage.jsx'))
+const AdjustPage = lazyPage(() => import('./components/AdjustPage.jsx'))
 const ManagePage = lazyPage(() => import('./components/ManagePage.jsx'))
 const HistoryPage = lazyPage(() => import('./components/HistoryPage.jsx'))
 const MonthlySalesPage = lazyPage(() => import('./components/MonthlySalesPage.jsx'))
@@ -465,6 +466,17 @@ function Workspace({ profile, repository, theme, onToggleTheme, signingOut, sign
             role={profile.role}
             today={today}
             intent={moveIntent}
+            repository={repository}
+            onSaved={reloadProducts}
+          />
+        )}
+        {currentPage === PAGE.ADJUST && (
+          <AdjustPage
+            products={products}
+            imageUrls={imageUrls}
+            loadState={loadState}
+            role={profile.role}
+            today={today}
             repository={repository}
             onSaved={reloadProducts}
           />
