@@ -161,6 +161,46 @@ export default function ManagePage({
     handleBulkSaved(`${verb} ${updated} รายการแล้ว`)
   }
 
+  // ลบสินค้า (ผู้ใช้กำหนด 2026-12-01): ลบได้เฉพาะที่ปิดใช้งานแล้ว ลบพร้อมประวัติ ยอดคงเหลือไม่ต้องเป็น 0 แต่บอกในหน้ายืนยัน
+  const [deleting, setDeleting] = useState(null)
+  const deleteProducts = async (products) => {
+    const targets = products.filter((p) => !p.active)
+    if (targets.length === 0) return
+    const withStock = targets.filter((p) => p.onHand > 0 || (p.repairQty ?? 0) > 0)
+    const stockNote =
+      withStock.length > 0
+        ? `\n\nยังมียอดอยู่ ${withStock.length} รายการ (คงเหลือรวม ${formatQuantity(
+            withStock.reduce((sum, p) => sum + p.onHand, 0),
+          )}, รอซ่อมรวม ${formatQuantity(withStock.reduce((sum, p) => sum + (p.repairQty ?? 0), 0))}) ยอดนี้จะหายไปด้วย`
+        : ''
+    const skus = targets.map((p) => p.sku)
+    const names = skus.length <= 5 ? skus.join(', ') : `${skus.slice(0, 5).join(', ')} และอีก ${skus.length - 5} รายการ`
+    const ok = await askConfirm({
+      title: targets.length === 1 ? `ลบสินค้า ${targets[0].sku}?` : `ลบสินค้า ${targets.length} รายการ?`,
+      message: `${names}\n\nลบสินค้า รูป ประวัติรับเข้า/เบิกออก และยอดขายรายเดือนของสินค้านี้ทั้งหมด ย้อนกลับไม่ได้${stockNote}`,
+      confirmLabel: `ลบถาวร ${targets.length} รายการ`,
+      danger: true,
+    })
+    if (!ok) return
+    setDeleting(targets.length === 1 ? targets[0].id : 'bulk')
+    setBulkActiveError(null)
+    const { deleted, error } = await repository.deleteProducts(targets.map((p) => p.id))
+    setDeleting(null)
+    if (error) {
+      const message = `ลบไม่สำเร็จ: ${error}`
+      if (targets.length === 1) setNotice(message)
+      else setBulkActiveError(message)
+      return
+    }
+    setSelected((current) => {
+      const next = new Set(current)
+      for (const p of targets) next.delete(p.id)
+      return next
+    })
+    setNotice(targets.length === 1 ? `ลบสินค้า ${targets[0].sku} แล้ว` : `ลบสินค้า ${deleted} รายการแล้ว`)
+    onChanged()
+  }
+
   const toggleSelected = (id) =>
     setSelected((current) => {
       const next = new Set(current)
@@ -385,6 +425,17 @@ export default function ManagePage({
                     ปิดใช้งาน {selectedActive.length} รายการ
                   </button>
                 )}
+                {selectedInactive.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-delete"
+                    onClick={() => deleteProducts(allProducts.filter((p) => selected.has(p.id)))}
+                    disabled={bulkActivating || deleting !== null}
+                    title="ลบได้เฉพาะสินค้าที่ปิดใช้งานแล้ว"
+                  >
+                    {deleting === 'bulk' ? 'กำลังลบ…' : `ลบ ${selectedInactive.length} รายการ`}
+                  </button>
+                )}
                 {bulkActivating && <span className="dim">กำลังบันทึก…</span>}
                 {bulkActiveError && (
                   <p className="alert bulk-error" role="alert">
@@ -503,6 +554,16 @@ export default function ManagePage({
                             disabled={activating === p.id}
                           >
                             {activating === p.id ? 'กำลังเปิด…' : 'เปิดใช้งาน'}
+                          </button>
+                        )}
+                        {!p.active && (
+                          <button
+                            type="button"
+                            className="btn sm btn-delete"
+                            onClick={() => deleteProducts([p])}
+                            disabled={deleting !== null}
+                          >
+                            {deleting === p.id ? 'กำลังลบ…' : 'ลบ'}
                           </button>
                         )}
                         <button type="button" className="btn sm btn-edit" onClick={() => startEdit(p.id)}>

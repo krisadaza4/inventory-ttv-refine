@@ -3219,3 +3219,14 @@ td.col-stock.stock-out b {
 .adj-delta.remove {
   color: var(--out);
 }
+
+/* ปุ่มลบสินค้า (เฉพาะสินค้าที่ปิดใช้งาน): แดงทึบ แยกจากปุ่มปิดใช้งาน */
+.btn.btn-delete {
+  color: #fff;
+  background: var(--out);
+  border-color: var(--out);
+}
+
+.btn.btn-delete:hover:not(:disabled) {
+  filter: brightness(1.1);
+}

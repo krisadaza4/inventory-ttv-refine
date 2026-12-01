@@ -187,6 +187,15 @@ export function createRepository(client) {
       return updateByIds(client, ids, { active })
     },
 
+    // ลบสินค้าที่ปิดใช้งานแล้วพร้อมประวัติ (delete_products ตรวจซ้ำ) แล้วลบไฟล์รูป คืนจำนวนที่ลบ
+    async deleteProducts(ids) {
+      const { data, error } = await run(() => client.rpc('delete_products', { p_ids: ids }))
+      if (error) return { deleted: 0, error }
+      const paths = (data ?? []).map((row) => row.image_path).filter(Boolean)
+      if (paths.length > 0) await run(() => client.storage.from(IMAGE_BUCKET).remove(paths))
+      return { deleted: (data ?? []).length, error: null }
+    },
+
     async setProductActive(id, active) {
       const { error } = await run(() =>
         client.from('products').update({ active }).eq('id', id).select('id').single(),

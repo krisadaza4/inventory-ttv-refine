@@ -73,9 +73,10 @@ const newProduct = {
 const outMovement = { productId: 'p1', type: 'out', quantity: '5', movementDate: '2026-09-29' }
 
 describe('createRepository', () => {
-  it('มีเฉพาะฟังก์ชันตามที่ออกแบบ ไม่มีฟังก์ชันลบ', () => {
+  it('มีเฉพาะฟังก์ชันตามที่ออกแบบ ลบได้เฉพาะสินค้าผ่าน delete_products', () => {
     const repo = createRepository(fakeClient({ data: [], error: null }))
     expect(Object.keys(repo).sort()).toEqual([
+      'deleteProducts',
       'getLogoUrl',
       'getMyProfile',
       'insertProducts',
@@ -789,3 +790,22 @@ describe('ตัวกรองรายการซ่อมทั้งหม�
   })
 })
 
+
+describe('deleteProducts', () => {
+  it('เรียก delete_products แล้วลบไฟล์รูปของสินค้าที่ลบ', async () => {
+    const client = withStorage(
+      fakeClient({ data: [{ id: 'p1', sku: 'A', image_path: 'p1/1.jpg' }, { id: 'p2', sku: 'B', image_path: null }], error: null }),
+    )
+    expect(await createRepository(client).deleteProducts(['p1', 'p2'])).toEqual({ deleted: 2, error: null })
+    expect(client.calls[0]).toEqual(['rpc', 'delete_products', { p_ids: ['p1', 'p2'] }])
+    expect(storageCalls(client)).toEqual([['storage', 'product-images', 'remove', ['p1/1.jpg']]])
+  })
+
+  it('สินค้ายังเปิดใช้งาน ได้ข้อความจากฐานข้อมูล ไม่ลบรูป', async () => {
+    const client = withStorage(
+      fakeClient({ data: null, error: { code: 'P0001', message: 'ต้องปิดใช้งานก่อนจึงจะลบได้: A', hint: 'product_delete_active' } }),
+    )
+    expect(await createRepository(client).deleteProducts(['p1'])).toEqual({ deleted: 0, error: 'ต้องปิดใช้งานก่อนจึงจะลบได้: A' })
+    expect(storageCalls(client)).toEqual([])
+  })
+})
