@@ -1,6 +1,6 @@
 // ตรงกับ profiles.role ในฐานข้อมูล (supabase/migration_roles.sql)
 export const ROLE = {
-  ADMIN: 'admin', // เจ้าของร้าน / Dev: ทำได้ทุกอย่าง
+  ADMIN: 'admin', // Developer (เดิมเรียกเจ้าของร้าน): ทำได้ทุกอย่าง
   STORE_QC: 'store_qc', // Store/QC: ทำได้ทุกอย่างในแอป (เท่า admin)
   STAFF: 'staff', // พนักงาน (บัญชีเดิม): รับเข้า เบิกออก ส่งซ่อม ซ่อมเสร็จ
   MANAGER: 'manager', // ดูอย่างเดียว
@@ -10,7 +10,7 @@ export const ROLE = {
 
 // ชื่อบทบาทที่แสดงบนแถบบน
 export const ROLE_LABEL = {
-  [ROLE.ADMIN]: 'เจ้าของร้าน (admin)',
+  [ROLE.ADMIN]: 'Developer',
   [ROLE.STORE_QC]: 'Store/QC',
   [ROLE.STAFF]: 'พนักงาน (staff)',
   [ROLE.MANAGER]: 'Manager',

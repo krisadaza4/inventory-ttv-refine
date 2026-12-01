@@ -3,7 +3,7 @@ import { toThaiError } from '../lib/supabaseErrors.js'
 
 const EMPTY_FIELDS = 'กรุณากรอกอีเมลและรหัสผ่าน'
 
-// ไม่มีลิงก์สมัครสมาชิก (เจ้าของร้านสร้างบัญชีให้) เข้าสู่ระบบสำเร็จแล้ว App รู้เองจาก onAuthStateChange
+// ไม่มีลิงก์สมัครสมาชิก (Developer สร้างบัญชีให้) เข้าสู่ระบบสำเร็จแล้ว App รู้เองจาก onAuthStateChange
 // notice = ข้อความแจ้งก่อนเข้าสู่ระบบ (เช่น ครบเวลาต้องเข้าสู่ระบบใหม่)
 export default function LoginForm({ auth, notice }) {
   const [email, setEmail] = useState('')
@@ -67,7 +67,7 @@ export default function LoginForm({ auth, notice }) {
         <button type="submit" className="btn primary" disabled={submitting}>
           {submitting ? 'กำลังเข้าสู่ระบบ…' : 'เข้าสู่ระบบ'}
         </button>
-        <p className="gate-note">บัญชีผู้ใช้สร้างโดยเจ้าของร้านเท่านั้น</p>
+        <p className="gate-note">บัญชีผู้ใช้สร้างโดย Developer เท่านั้น</p>
       </div>
     </form>
   )

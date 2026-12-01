@@ -484,7 +484,7 @@ describe('สินค้ารอซ่อม', () => {
 
   it('staff ตัดจำหน่ายไม่ได้', () => {
     expect(validateMovement(move(MOVEMENT_TYPE.WRITE_OFF, '1'), stock, ROLE.STAFF, today).type).toBe(
-      'ตัดจำหน่ายได้เฉพาะเจ้าของร้านและ Store/QC',
+      'ตัดจำหน่ายได้เฉพาะ Developer และ Store/QC',
     )
   })
 

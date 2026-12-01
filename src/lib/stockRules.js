@@ -153,9 +153,9 @@ export function validateMovement(movement, stock, role, today = toIsoDate(new Da
   } else if (!Object.values(MOVEMENT_TYPE).includes(type)) {
     errors.type = 'ประเภทรายการไม่ถูกต้อง'
   } else if (type === MOVEMENT_TYPE.ADJUST && !canAdjust(role)) {
-    errors.type = 'ปรับยอดได้เฉพาะเจ้าของร้านและ Store/QC'
+    errors.type = 'ปรับยอดได้เฉพาะ Developer และ Store/QC'
   } else if (type === MOVEMENT_TYPE.WRITE_OFF && !canWriteOff(role)) {
-    errors.type = 'ตัดจำหน่ายได้เฉพาะเจ้าของร้านและ Store/QC'
+    errors.type = 'ตัดจำหน่ายได้เฉพาะ Developer และ Store/QC'
   }
 
   const quantity = parseAmount(movement.quantity)

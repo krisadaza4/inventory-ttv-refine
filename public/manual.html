@@ -152,14 +152,14 @@
 
     <section id="login">
       <h2><span class="ic">🔑</span>1. เข้าสู่ระบบ</h2>
-      <p class="lead">ใช้อีเมลและรหัสผ่านที่เจ้าของร้านสร้างให้ (สมัครเองไม่ได้)</p>
+      <p class="lead">ใช้อีเมลและรหัสผ่านที่ Developer สร้างให้ (สมัครเองไม่ได้)</p>
       <ol class="steps">
         <li>เปิดเว็บ <b>inventory-ttv-refine.vercel.app</b></li>
         <li>พิมพ์ <b>อีเมล</b> และ <b>รหัสผ่าน</b></li>
         <li>กด <span class="ui green">เข้าสู่ระบบ</span></li>
       </ol>
       <div class="tip"><b>รู้ไว้:</b> ระบบจะให้เข้าสู่ระบบใหม่ทุก <b>12 ชั่วโมง</b> เพื่อความปลอดภัย ถ้าเด้งกลับหน้าเข้าสู่ระบบ แค่เข้าสู่ระบบใหม่ ข้อมูลไม่หาย</div>
-      <div class="tip"><b>ลืมรหัสผ่าน?</b> ติดต่อเจ้าของร้าน (admin) ให้ตั้งรหัสใหม่ให้</div>
+      <div class="tip"><b>ลืมรหัสผ่าน?</b> ติดต่อ Developer ให้ตั้งรหัสใหม่ให้</div>
     </section>
 
     <section id="roles">
@@ -167,7 +167,7 @@
       <p class="lead">เมนูที่เห็นจะต่างกันตามบทบาท ถ้าไม่เห็นปุ่มไหน แปลว่าบทบาทนั้นใช้ไม่ได้</p>
       <div class="table-wrap">
       <table>
-        <tr><th>งาน</th><th>Admin / Store/QC</th><th>Manager / Marketing / บัญชี</th></tr>
+        <tr><th>งาน</th><th>Developer / Store/QC</th><th>Manager / Marketing / บัญชี</th></tr>
         <tr><td>ดูสต็อก ประวัติ ยอดขาย ส่งออก Excel</td><td class="yes">✔</td><td class="yes">✔</td></tr>
         <tr><td>รับเข้า / เบิกออก / ส่งซ่อม / ซ่อมเสร็จ</td><td class="yes">✔</td><td class="no">✘ ดูอย่างเดียว</td></tr>
         <tr><td>เบิกออกหลายรายการ</td><td class="yes">✔</td><td class="no">✘</td></tr>
@@ -182,7 +182,7 @@
       <h2><span class="ic">🖥️</span>3. หน้าจอหลัก</h2>
       <div class="cards">
         <div class="card"><b>แถบด้านบน</b>ชื่อผู้ใช้ · <span class="ui">⌂ หน้าแรก</span> · <span class="ui">✦ มีอะไรใหม่</span> · <span class="ui">📘 คู่มือ</span> · โหมดมืด/สว่าง · <span class="ui">ออกจากระบบ</span></div>
-        <div class="card"><b>เมนูซ้าย</b>สินค้าคงคลัง · รับเข้า / เบิกออก · ปรับยอดสินค้า (Admin, Store/QC) · ประวัติการเคลื่อนไหว · ยอดขายรายเดือน · จัดการสินค้า</div>
+        <div class="card"><b>เมนูซ้าย</b>สินค้าคงคลัง · รับเข้า / เบิกออก · ปรับยอดสินค้า (Developer, Store/QC) · ประวัติการเคลื่อนไหว · ยอดขายรายเดือน · จัดการสินค้า</div>
         <div class="card"><b>บนมือถือ</b>เมนูย้ายไปอยู่แถบล่างของจอ ใช้งานได้เหมือนกัน</div>
       </div>
       <div class="tip"><b>หลงทาง?</b> กด <span class="ui">⌂ หน้าแรก</span> จะกลับไปหน้าสินค้าคงคลังเสมอ</div>
@@ -245,7 +245,7 @@
 
     <section id="pdf">
       <h2><span class="ic">🧾</span>7. เบิกออกจาก PDF (ออเดอร์ออนไลน์)</h2>
-      <p class="lead">สำหรับ Admin และ Store/QC · ใช้ใบหยิบสินค้าจาก Shopee / Lazada / TikTok</p>
+      <p class="lead">สำหรับ Developer และ Store/QC · ใช้ใบหยิบสินค้าจาก Shopee / Lazada / TikTok</p>
       <h3>ขั้นที่ 1: เอาไฟล์ PDF จากเว็บ seller ให้ถูกวิธี</h3>
       <ol class="steps">
         <li>เปิดใบหยิบสินค้า (Picklist / Checklist / Picking List) ในเว็บ seller</li>
@@ -262,7 +262,7 @@
       <h3>ความหมายของสีในหน้าต่าง</h3>
       <div class="cards">
         <div class="card" style="border-color:var(--primary);background:var(--accent-bg)"><b>🟩 กล่อง / แถวสีเขียว + ป้าย "ชุด"</b>สินค้าที่มาจาก<b>ชุดสุดคุ้ม (-P1)</b> ระบบแตกเป็นชิ้นส่วนให้แล้ว เช่น เตา + หัวปรับ + สายแก๊ส</div>
-        <div class="card" style="border-color:var(--low-border);background:var(--low-bg)"><b>🟨 กล่องสีเหลือง = เบิกไม่ได้</b>รหัสใน PDF ไม่ตรงกับระบบ หรือชุดยังไม่ได้ตั้งค่า → แจ้ง Admin ให้แก้รหัส แล้วเลือกไฟล์ใหม่</div>
+        <div class="card" style="border-color:var(--low-border);background:var(--low-bg)"><b>🟨 กล่องสีเหลือง = เบิกไม่ได้</b>รหัสใน PDF ไม่ตรงกับระบบ หรือชุดยังไม่ได้ตั้งค่า → แจ้ง Developer ให้แก้รหัส แล้วเลือกไฟล์ใหม่</div>
         <div class="card"><b>⏭️ "ข้าม … รายการ"</b>คำสั่งซื้อนี้<b>เคยเบิกไปแล้ว</b> ระบบไม่ตัดซ้ำให้ (อัปโหลดไฟล์เดิมซ้ำได้ ไม่ต้องกลัว)</div>
         <div class="card"><b>⚠️ "บางคำสั่งซื้อเคยเบิกแล้ว"</b>เกิดกับ Shopee ที่รวมหลายออเดอร์ในแถวเดียว → <b>ตรวจและแก้จำนวนเอง</b>ก่อนกดยืนยัน</div>
       </div>
@@ -276,8 +276,8 @@
         <tr><th>ประเภท</th><th>ใช้เมื่อ</th><th>ผลต่อสต็อก</th></tr>
         <tr><td><b>ส่งซ่อม</b></td><td>ของเสีย ต้องซ่อม</td><td>คงเหลือ − / รอซ่อม +</td></tr>
         <tr><td><b>ซ่อมเสร็จ</b></td><td>ซ่อมแล้วกลับมาขายได้</td><td>รอซ่อม − / คงเหลือ +</td></tr>
-        <tr><td><b>ตัดจำหน่าย</b> (Admin, Store/QC)</td><td>ซ่อมไม่ได้ ทิ้ง</td><td>รอซ่อม −</td></tr>
-        <tr><td><b>ปรับยอด</b> (Admin, Store/QC)</td><td>นับของจริงแล้วไม่ตรงระบบ</td><td>เลือก <span class="ui">＋ เพิ่มยอด</span> หรือ <span class="ui">－ ลดยอด</span> แล้วใส่จำนวน <b>ต้องใส่เหตุผล</b></td></tr>
+        <tr><td><b>ตัดจำหน่าย</b> (Developer, Store/QC)</td><td>ซ่อมไม่ได้ ทิ้ง</td><td>รอซ่อม −</td></tr>
+        <tr><td><b>ปรับยอด</b> (Developer, Store/QC)</td><td>นับของจริงแล้วไม่ตรงระบบ</td><td>เลือก <span class="ui">＋ เพิ่มยอด</span> หรือ <span class="ui">－ ลดยอด</span> แล้วใส่จำนวน <b>ต้องใส่เหตุผล</b></td></tr>
       </table>
       </div>
       <div class="tip"><b>ส่งซ่อม / ซ่อมเสร็จ / ตัดจำหน่าย</b> ต้องใส่เหตุผลในหมายเหตุ เช่น "สปาร์คเสีย"</div>
@@ -294,7 +294,7 @@
       </ol>
       <h3>สรุปการเบิก เช้า-บ่าย</h3>
       <p>แท็บ <b>สรุปการเบิก</b> รวมยอดเบิกออกต่อสินค้า แยก <b>เช้า</b> (ก่อน 12:00) / <b>บ่าย</b> (12:00 เป็นต้นไป) · ติ๊ก <b>แยกตามผู้บันทึก</b> เพื่อดูว่าใครเบิกเท่าไร · ส่งออก Excel ได้</p>
-      <div class="tip"><b>บันทึกผิด?</b> ระบบไม่ให้ลบประวัติ ให้บันทึกรายการกลับ เช่น เบิกเกินมา 2 → รับเข้า 2 พร้อมหมายเหตุ "แก้ไขรายการ…" (หรือให้ Admin ปรับยอด)</div>
+      <div class="tip"><b>บันทึกผิด?</b> ระบบไม่ให้ลบประวัติ ให้บันทึกรายการกลับ เช่น เบิกเกินมา 2 → รับเข้า 2 พร้อมหมายเหตุ "แก้ไขรายการ…" (หรือให้ Developer ปรับยอด)</div>
     </section>
 
     <section id="sales">
@@ -303,7 +303,7 @@
     </section>
 
     <section id="manage">
-      <h2><span class="ic">✏️</span>11. จัดการสินค้า (Admin, Store/QC)</h2>
+      <h2><span class="ic">✏️</span>11. จัดการสินค้า (Developer, Store/QC)</h2>
       <div class="cards">
         <div class="card"><b>+ เพิ่มสินค้าใหม่</b>กรอกรหัส ชื่อ หมวดหมู่ หน่วย จุดสั่งซื้อ แล้วเพิ่มรูปได้</div>
         <div class="card"><b>✎ แก้ไข</b>กดปุ่มแก้ไขท้ายแถว แก้แล้วบันทึก</div>
@@ -336,7 +336,7 @@
     </section>
 
     <section id="backup">
-      <h2><span class="ic">💾</span>13. สำรองข้อมูล (Admin, Store/QC)</h2>
+      <h2><span class="ic">💾</span>13. สำรองข้อมูล (Developer, Store/QC)</h2>
       <ol class="steps">
         <li>หน้า <b>จัดการสินค้า</b> → ปุ่ม <span class="ui">⭳ สำรองข้อมูล</span></li>
         <li>ได้ไฟล์ Excel (สินค้า / ประวัติ / ยอดขาย) เก็บไว้ในคอมหรือไดรฟ์</li>
@@ -347,11 +347,11 @@
     <section id="faq">
       <h2><span class="ic">❓</span>14. ปัญหาที่พบบ่อย</h2>
       <details><summary>เด้งออกให้เข้าสู่ระบบใหม่</summary><p>ปกติ ระบบให้เข้าใหม่ทุก 12 ชั่วโมง เข้าสู่ระบบใหม่ได้เลย ข้อมูลไม่หาย</p></details>
-      <details><summary>ไม่เห็นปุ่ม รับเข้า / เบิกออก</summary><p>บัญชี Manager / Marketing / บัญชี ดูได้อย่างเดียว ถ้าต้องบันทึก ติดต่อ Admin</p></details>
-      <details><summary>เบิกไม่ได้ ขึ้น "คงเหลือไม่พอ"</summary><p>ของในระบบน้อยกว่าที่จะเบิก ตรวจของจริง ถ้าระบบผิดให้ Admin / Store/QC <b>ปรับยอด</b> ก่อน</p></details>
+      <details><summary>ไม่เห็นปุ่ม รับเข้า / เบิกออก</summary><p>บัญชี Manager / Marketing / บัญชี ดูได้อย่างเดียว ถ้าต้องบันทึก ติดต่อ Developer</p></details>
+      <details><summary>เบิกไม่ได้ ขึ้น "คงเหลือไม่พอ"</summary><p>ของในระบบน้อยกว่าที่จะเบิก ตรวจของจริง ถ้าระบบผิดให้ Developer / Store/QC <b>ปรับยอด</b> ก่อน</p></details>
       <details><summary>PDF ขึ้น "ไฟล์นี้เป็นรูปภาพ"</summary><p>ไฟล์ถูกบันทึกด้วย "Microsoft Print to PDF" ให้ดาวน์โหลดใหม่จากเว็บ seller หรือเลือก "บันทึกเป็น PDF" (ดูหัวข้อ 7)</p></details>
-      <details><summary>PDF มีรายการในกล่องสีเหลือง</summary><p>รหัสใน PDF ไม่ตรงกับระบบ หรือเป็นชุด -P1 ที่ยังไม่ได้ตั้ง แจ้ง Admin ให้แก้รหัสหรือเพิ่มชุด (หัวข้อ 12) แล้วเลือกไฟล์ใหม่ รายการอื่นเบิกไปก่อนได้</p></details>
-      <details><summary>บันทึกผิด อยากลบ</summary><p>ลบไม่ได้ (เพื่อให้ตรวจย้อนหลังได้) ให้บันทึกรายการกลับ หรือให้ Admin ปรับยอด พร้อมหมายเหตุ</p></details>
+      <details><summary>PDF มีรายการในกล่องสีเหลือง</summary><p>รหัสใน PDF ไม่ตรงกับระบบ หรือเป็นชุด -P1 ที่ยังไม่ได้ตั้ง แจ้ง Developer ให้แก้รหัสหรือเพิ่มชุด (หัวข้อ 12) แล้วเลือกไฟล์ใหม่ รายการอื่นเบิกไปก่อนได้</p></details>
+      <details><summary>บันทึกผิด อยากลบ</summary><p>ลบไม่ได้ (เพื่อให้ตรวจย้อนหลังได้) ให้บันทึกรายการกลับ หรือให้ Developer ปรับยอด พร้อมหมายเหตุ</p></details>
       <details><summary>ตัวเลขไม่อัปเดต / มีคนอื่นบันทึกพร้อมกัน</summary><p>กด <span class="ui">รีเฟรช</span> ในหน้าสินค้าคงคลัง หรือรีเฟรชหน้าเว็บ (F5)</p></details>
       <details><summary>ขึ้นแถบ "มีเวอร์ชันใหม่"</summary><p>กดรีเฟรชตามที่แถบบอก เพื่อใช้ระบบเวอร์ชันล่าสุด</p></details>
     </section>
