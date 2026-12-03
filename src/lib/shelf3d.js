@@ -3,10 +3,10 @@
 // ตำแหน่งบนพื้น (floor_x, floor_y) = มุมซ้ายหลังของโซน หมุนได้ทีละ 90° รอบมุมนั้น
 
 export const BAY = {
-  width: 1.0, // ความกว้างช่อง (ต่อคอลัมน์)
-  depth: 0.6, // ความลึกแร็ค
-  levelHeight: 0.5, // ความสูงต่อชั้น
-  baseHeight: 0.12, // ชั้นล่างสุดยกจากพื้น
+  width: 1.0, // ความกว้างช่อง (ต่อคอลัมน์ = ระยะระหว่างเสาตั้งสองต้น)
+  depth: 0.9, // ความลึกแร็ค (เสาหน้าถึงเสาหลัง)
+  levelHeight: 0.55, // ความสูงต่อชั้น (คานถึงคาน)
+  baseHeight: 0.12, // คานชั้นล่างสุดยกจากพื้น
   gap: 0.8, // ช่องเว้นระหว่างแร็ค (ปุ่ม เว้น/ติด ในผัง 2D)
   aisle: 2.6, // ทางเดินระหว่างแถวเมื่อจัดอัตโนมัติ
 }
@@ -21,54 +21,37 @@ export function zoneLength(zone) {
 
 export const zoneHeight = (zone) => BAY.baseHeight + zone.levels * BAY.levelHeight
 
+// ช่วงของแต่ละคอลัมน์ตามแกน x ของโซน [{ col, start, end }] (ใช้วางคาน แผ่นชั้น และป้ายรหัส)
+export function bayOffsets(zone) {
+  const gaps = new Set(zone.gapAfter ?? [])
+  const bays = []
+  let x = 0
+  for (let col = 1; col <= zone.cols; col += 1) {
+    bays.push({ col, start: x, end: x + BAY.width })
+    x += BAY.width
+    if (gaps.has(col) && col < zone.cols) x += BAY.gap
+  }
+  return bays
+}
+
 // จุดกึ่งกลางช่องในพิกัดของโซน
 export function cellLocalCenter(zone, col, level) {
-  const gaps = new Set(zone.gapAfter ?? [])
-  let x = 0
-  for (let c = 1; c < col; c += 1) {
-    x += BAY.width
-    if (gaps.has(c)) x += BAY.gap
-  }
+  const bay = bayOffsets(zone)[col - 1] ?? { start: (col - 1) * BAY.width }
   return {
-    x: x + BAY.width / 2,
+    x: bay.start + BAY.width / 2,
     y: BAY.baseHeight + (level - 1) * BAY.levelHeight + BAY.levelHeight / 2,
     z: BAY.depth / 2,
   }
 }
 
-// ตำแหน่งเสา: ขอบซ้ายของทุกแร็คที่ติดกัน + ขอบขวาสุดของแต่ละกลุ่ม
+// ตำแหน่งโครงเสาตั้ง (เสาหน้า+หลัง+ค้ำทแยง) ทุกรอยต่อคอลัมน์ แร็คที่ติดกันใช้เสาร่วมกัน แร็คที่เว้นช่องมีเสาของตัวเอง
 export function postOffsets(zone) {
-  const gaps = new Set(zone.gapAfter ?? [])
   const xs = []
-  let x = 0
-  for (let c = 1; c <= zone.cols; c += 1) {
-    if (c === 1 || gaps.has(c - 1)) xs.push(x)
-    x += BAY.width
-    if (c === zone.cols || gaps.has(c)) {
-      xs.push(x)
-      if (c < zone.cols) x += BAY.gap
-    }
+  for (const bay of bayOffsets(zone)) {
+    if (!xs.length || Math.abs(xs[xs.length - 1] - bay.start) > 1e-9) xs.push(bay.start)
+    xs.push(bay.end)
   }
   return xs
-}
-
-// ช่วงของแร็คที่ติดกัน [{ start, end }] (ใช้วางแผ่นชั้น)
-export function rackSpans(zone) {
-  const gaps = new Set(zone.gapAfter ?? [])
-  const spans = []
-  let start = 0
-  let x = 0
-  for (let c = 1; c <= zone.cols; c += 1) {
-    x += BAY.width
-    if (c === zone.cols || gaps.has(c)) {
-      spans.push({ start, end: x })
-      if (c < zone.cols) {
-        x += BAY.gap
-        start = x
-      }
-    }
-  }
-  return spans
 }
 
 const normalizeRotation = (deg) => {

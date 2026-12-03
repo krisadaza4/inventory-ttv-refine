@@ -4,17 +4,41 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
 import { formatCellCode } from '../../lib/shelf.js'
-import { BAY, cellLocalCenter, cellWorldCenter, frontDirection, postOffsets, rackSpans, warehouseBounds, zoneHeight } from '../../lib/shelf3d.js'
+import { BAY, bayOffsets, cellLocalCenter, cellWorldCenter, frontDirection, postOffsets, warehouseBounds, zoneHeight } from '../../lib/shelf3d.js'
 
+// แร็คแบบ selective pallet rack: เสาตั้งสีน้ำเงิน ค้ำทแยงด้านข้าง คานสีส้ม แผ่นชั้นสีเทา ป้ายรหัสสีขาวบนหัวแร็ค
 const THEME = {
-  light: { background: '#eef3f0', floor: '#e1e8e4', grid: '#c6d1cb', frame: '#64748b', board: '#94a3b8', dim: '#dde4e0', zone: '#059669' },
-  dark: { background: '#0e1513', floor: '#151e1b', grid: '#26312d', frame: '#7c8aa3', board: '#475569', dim: '#1c2622', zone: '#10b981' },
+  light: {
+    background: '#eef3f0',
+    floor: '#e1e8e4',
+    grid: '#c6d1cb',
+    upright: '#1f6fd1',
+    beam: '#f0612d',
+    deck: '#d3d9df',
+    dim: '#dde4e0',
+    zone: '#059669',
+  },
+  dark: {
+    background: '#0e1513',
+    floor: '#151e1b',
+    grid: '#26312d',
+    upright: '#2f7be0',
+    beam: '#f26a3a',
+    deck: '#566170',
+    dim: '#1c2622',
+    zone: '#10b981',
+  },
 }
 
-const CELL_FILL = { w: 0.82, h: 0.72, d: 0.8 }
+const CELL_FILL = { w: 0.82, h: 0.7, d: 0.8 }
 const EMPTY_HEIGHT = 0.03
-const BOARD = 0.03
-const POST = 0.06
+const UPRIGHT = 0.07 // หน้าตัดเสาตั้ง
+const BRACE = 0.028 // ค้ำทแยง/ค้ำนอน
+const BRACE_STEP = 0.7 // ระยะสูงต่อหนึ่งช่วงค้ำทแยง
+const BEAM = { h: 0.08, t: 0.05 }
+const DECK = 0.025
+const TOP_EXTRA = 0.16 // เสาตั้งสูงเลยชั้นบนสุด (ที่ติดป้าย)
+const SIGN = { w: 0.62, h: 0.22, t: 0.015, px: 256, py: 96, perRow: 4 }
 const CLICK_SLOP = 6 // px: เลื่อนเมาส์เกินนี้ถือว่าหมุนกล้อง ไม่ใช่คลิก
 const FLY_MS = 550
 
@@ -75,8 +99,10 @@ export class WarehouseScene {
     this.scene.add(this.world)
 
     this.materials = {
-      frame: new THREE.MeshStandardMaterial({ color: this.theme.frame, metalness: 0.3, roughness: 0.6 }),
-      board: new THREE.MeshStandardMaterial({ color: this.theme.board, roughness: 0.8 }),
+      upright: new THREE.MeshStandardMaterial({ color: this.theme.upright, metalness: 0.35, roughness: 0.5 }),
+      beam: new THREE.MeshStandardMaterial({ color: this.theme.beam, metalness: 0.3, roughness: 0.5 }),
+      deck: new THREE.MeshStandardMaterial({ color: this.theme.deck, metalness: 0.2, roughness: 0.75 }),
+      plate: new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.6 }),
       cell: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.65 }),
       floor: new THREE.MeshStandardMaterial({ color: this.theme.floor, roughness: 1 }),
       zone: new THREE.MeshBasicMaterial({ color: this.theme.zone, transparent: true, opacity: 0.18, depthWrite: false }),
@@ -145,8 +171,9 @@ export class WarehouseScene {
   setTheme(dark) {
     this.theme = dark ? THEME.dark : THEME.light
     this.scene.background = new THREE.Color(this.theme.background)
-    this.materials.frame.color.set(this.theme.frame)
-    this.materials.board.color.set(this.theme.board)
+    this.materials.upright.color.set(this.theme.upright)
+    this.materials.beam.color.set(this.theme.beam)
+    this.materials.deck.color.set(this.theme.deck)
     this.materials.floor.color.set(this.theme.floor)
     this.materials.zone.color.set(this.theme.zone)
     if (this.grid) {
@@ -191,6 +218,10 @@ export class WarehouseScene {
       group.traverse((obj) => {
         if (obj.isInstancedMesh) obj.dispose()
         if (obj.userData?.disposeGeometry) obj.geometry.dispose()
+        if (obj.userData?.disposeMaterial) {
+          obj.material.map?.dispose()
+          obj.material.dispose()
+        }
         if (obj.isCSS2DObject) obj.element.remove()
       })
       this.world.remove(group)
@@ -206,10 +237,6 @@ export class WarehouseScene {
     this.plan = plan
     this.zoneMap = new Map(zones.map((z) => [z.code, z]))
     const removed = new Set(cells.filter((c) => c.removed).map((c) => formatCellCode(c.zoneCode, c.col, c.level)))
-    const matrix = new THREE.Matrix4()
-    const position = new THREE.Vector3()
-    const scale = new THREE.Vector3()
-    const quaternion = new THREE.Quaternion()
 
     for (const zone of zones) {
       const placement = plan.get(zone.code)
@@ -218,30 +245,11 @@ export class WarehouseScene {
       group.rotation.y = (placement.rotation * Math.PI) / 180
       const height = zoneHeight(zone)
 
-      const posts = postOffsets(zone)
-      const postMesh = new THREE.InstancedMesh(this.box, this.materials.frame, posts.length * 2)
-      let i = 0
-      for (const x of posts) {
-        for (const z of [POST / 2, BAY.depth - POST / 2]) {
-          matrix.compose(position.set(x, height / 2, z), quaternion, scale.set(POST, height, POST))
-          postMesh.setMatrixAt(i, matrix)
-          i += 1
-        }
-      }
-      group.add(postMesh)
-
-      const spans = rackSpans(zone)
-      const boardMesh = new THREE.InstancedMesh(this.box, this.materials.board, spans.length * (zone.levels + 1))
-      i = 0
-      for (const span of spans) {
-        for (let level = 0; level <= zone.levels; level += 1) {
-          const y = BAY.baseHeight + level * BAY.levelHeight - BOARD / 2
-          matrix.compose(position.set((span.start + span.end) / 2, y, BAY.depth / 2), quaternion, scale.set(span.end - span.start, BOARD, BAY.depth))
-          boardMesh.setMatrixAt(i, matrix)
-          i += 1
-        }
-      }
-      group.add(boardMesh)
+      const top = height + TOP_EXTRA
+      const bays = bayOffsets(zone)
+      group.add(this.buildFrames(zone, top))
+      group.add(this.buildBeams(zone, bays, top))
+      group.add(...this.buildSigns(zone, bays, top))
 
       const keys = []
       for (let col = 1; col <= zone.cols; col += 1) {
@@ -258,7 +266,7 @@ export class WarehouseScene {
       this.cellMeshes.push(cellMesh)
 
       const zoneLabel = label('shelf3d-label zone', zone.name ? `โซน ${zone.code} · ${zone.name}` : `โซน ${zone.code}`)
-      zoneLabel.position.set(placement.length / 2, height + 0.45, BAY.depth / 2)
+      zoneLabel.position.set(placement.length / 2, top + SIGN.h + 0.35, BAY.depth / 2)
       group.add(zoneLabel)
 
       const pad = new THREE.Mesh(new THREE.PlaneGeometry(placement.length + 0.6, BAY.depth + 0.6), this.materials.zone)
@@ -285,6 +293,149 @@ export class WarehouseScene {
     this.setSelected(this.selectedKey, { fly: false })
     this.highlightZone(this.highlightedZone)
     this.requestRender()
+  }
+
+  // โครงเสาตั้งที่ทุกรอยต่อคอลัมน์: เสาหน้า + เสาหลัง + ค้ำนอนบน/ล่าง + ค้ำทแยงซิกแซ็ก (มองเห็นจากด้านข้างแร็ค)
+  buildFrames(zone, top) {
+    const posts = postOffsets(zone)
+    const z0 = UPRIGHT
+    const z1 = BAY.depth - UPRIGHT
+    const span = z1 - z0
+    const bottom = 0.14
+    const ceiling = top - 0.1
+    const segments = Math.max(2, Math.round((ceiling - bottom) / BRACE_STEP))
+    const rise = (ceiling - bottom) / segments
+    const length = Math.hypot(span, rise)
+    const angle = Math.atan2(span, rise)
+    const mesh = new THREE.InstancedMesh(this.box, this.materials.upright, posts.length * (2 + 2 + segments))
+    const m = new THREE.Matrix4()
+    const p = new THREE.Vector3()
+    const q = new THREE.Quaternion()
+    const s = new THREE.Vector3()
+    const axis = new THREE.Vector3(1, 0, 0)
+    let i = 0
+    const put = () => {
+      mesh.setMatrixAt(i, m)
+      i += 1
+    }
+    for (const x of posts) {
+      q.identity()
+      for (const z of [UPRIGHT / 2, BAY.depth - UPRIGHT / 2]) {
+        m.compose(p.set(x, top / 2, z), q, s.set(UPRIGHT, top, UPRIGHT))
+        put()
+      }
+      for (const y of [bottom, ceiling]) {
+        m.compose(p.set(x, y, BAY.depth / 2), q, s.set(BRACE, BRACE, span))
+        put()
+      }
+      for (let k = 0; k < segments; k += 1) {
+        q.setFromAxisAngle(axis, k % 2 === 0 ? angle : -angle)
+        m.compose(p.set(x, bottom + (k + 0.5) * rise, BAY.depth / 2), q, s.set(BRACE, length, BRACE))
+        put()
+      }
+    }
+    mesh.computeBoundingSphere()
+    return mesh
+  }
+
+  // คานหน้า-หลังสีส้มใต้ทุกชั้น + แผ่นชั้นสีเทา + คานยึดหัวแร็คด้านหน้า (ที่ติดป้าย)
+  buildBeams(zone, bays, top) {
+    const m = new THREE.Matrix4()
+    const p = new THREE.Vector3()
+    const q = new THREE.Quaternion()
+    const s = new THREE.Vector3()
+    const beams = new THREE.InstancedMesh(this.box, this.materials.beam, bays.length * zone.levels * 2)
+    const decks = new THREE.InstancedMesh(this.box, this.materials.deck, bays.length * zone.levels)
+    const ties = new THREE.InstancedMesh(this.box, this.materials.upright, bays.length)
+    let b = 0
+    let d = 0
+    bays.forEach((bay, t) => {
+      const mid = (bay.start + bay.end) / 2
+      const clear = bay.end - bay.start - UPRIGHT
+      for (let level = 1; level <= zone.levels; level += 1) {
+        const y = BAY.baseHeight + (level - 1) * BAY.levelHeight
+        for (const z of [BEAM.t / 2, BAY.depth - BEAM.t / 2]) {
+          m.compose(p.set(mid, y - BEAM.h / 2, z), q, s.set(clear, BEAM.h, BEAM.t))
+          beams.setMatrixAt(b, m)
+          b += 1
+        }
+        m.compose(p.set(mid, y - DECK / 2, BAY.depth / 2), q, s.set(clear, DECK, BAY.depth - BEAM.t))
+        decks.setMatrixAt(d, m)
+        d += 1
+      }
+      m.compose(p.set(mid, top - 0.04, BAY.depth - UPRIGHT / 2), q, s.set(clear, 0.05, 0.04))
+      ties.setMatrixAt(t, m)
+    })
+    const group = new THREE.Group()
+    for (const mesh of [beams, decks, ties]) {
+      mesh.computeBoundingSphere()
+      group.add(mesh)
+    }
+    return group
+  }
+
+  // ป้ายรหัสคอลัมน์ (เช่น A-01) บนหัวแร็คด้านหน้า: ตัวอักษรทั้งโซนวาดลงภาพเดียว (atlas) ใช้ mesh เดียวต่อโซน
+  buildSigns(zone, bays, top) {
+    const rows = Math.ceil(bays.length / SIGN.perRow)
+    const canvas = document.createElement('canvas')
+    canvas.width = SIGN.px * SIGN.perRow
+    canvas.height = SIGN.py * rows
+    const ctx = canvas.getContext('2d')
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = "bold 60px 'Segoe UI', system-ui, sans-serif"
+
+    const positions = []
+    const uvs = []
+    const index = []
+    const m = new THREE.Matrix4()
+    const p = new THREE.Vector3()
+    const q = new THREE.Quaternion()
+    const s = new THREE.Vector3()
+    const plates = new THREE.InstancedMesh(this.box, this.materials.plate, bays.length)
+    const cy = top + SIGN.h / 2 - 0.06
+    const z = BAY.depth - UPRIGHT / 2 + 0.03
+
+    bays.forEach((bay, i) => {
+      const u = (i % SIGN.perRow) * SIGN.px
+      const v = Math.floor(i / SIGN.perRow) * SIGN.py
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(u, v, SIGN.px, SIGN.py)
+      ctx.strokeStyle = '#1f2937'
+      ctx.lineWidth = 5
+      ctx.strokeRect(u + 4, v + 4, SIGN.px - 8, SIGN.py - 8)
+      ctx.fillStyle = '#111827'
+      ctx.fillText(`${zone.code}-${String(bay.col).padStart(2, '0')}`, u + SIGN.px / 2, v + SIGN.py / 2 + 3, SIGN.px - 24)
+
+      const mid = (bay.start + bay.end) / 2
+      m.compose(p.set(mid, cy, z - SIGN.t / 2 - 0.001), q, s.set(SIGN.w + 0.02, SIGN.h + 0.02, SIGN.t))
+      plates.setMatrixAt(i, m)
+
+      const x0 = mid - SIGN.w / 2
+      const x1 = mid + SIGN.w / 2
+      const y0 = cy - SIGN.h / 2
+      const y1 = cy + SIGN.h / 2
+      const base = positions.length / 3
+      positions.push(x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z)
+      const u0 = u / canvas.width
+      const u1 = (u + SIGN.px) / canvas.width
+      const v0 = 1 - (v + SIGN.py) / canvas.height
+      const v1 = 1 - v / canvas.height
+      uvs.push(u0, v0, u1, v0, u1, v1, u0, v1)
+      index.push(base, base + 1, base + 2, base, base + 2, base + 3)
+    })
+
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+    geometry.setIndex(index)
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy())
+    const text = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }))
+    text.userData = { disposeGeometry: true, disposeMaterial: true }
+    plates.computeBoundingSphere()
+    return [plates, text]
   }
 
   // colors: Map key → { color, filled } (จาก cellColors) dimmed: Set ของช่องที่ไม่ตรงคำค้น

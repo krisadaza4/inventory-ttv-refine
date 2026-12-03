@@ -7,8 +7,8 @@ import {
   frontDirection,
   moveZone,
   overlappingZones,
+  bayOffsets,
   postOffsets,
-  rackSpans,
   rotatePoint,
   warehouseBounds,
   zoneFootprint,
@@ -32,11 +32,15 @@ describe('ขนาดแร็ค', () => {
     expect(cellLocalCenter(z, 1, 2).y - cellLocalCenter(z, 1, 1).y).toBeCloseTo(BAY.levelHeight)
   })
 
-  it('เสาอยู่ที่ขอบของแต่ละกลุ่มแร็ค และแผ่นชั้นแยกตามกลุ่ม', () => {
-    expect(postOffsets(zone('A')).map((x) => Math.round(x * 10) / 10)).toEqual([0, 2, 2.8, 4.8])
-    expect(rackSpans(zone('A')).map((s) => [Math.round(s.start * 10) / 10, Math.round(s.end * 10) / 10])).toEqual([
-      [0, 2],
-      [2.8, 4.8],
+  it('เสาตั้งอยู่ทุกรอยต่อคอลัมน์ แร็คที่เว้นช่องมีเสาของตัวเอง', () => {
+    const round = (x) => Math.round(x * 10) / 10
+    expect(postOffsets(zone('A')).map(round)).toEqual([0, 1, 2, 2.8, 3.8, 4.8])
+    expect(postOffsets(zone('A', { gapAfter: [] })).map(round)).toEqual([0, 1, 2, 3, 4])
+    expect(bayOffsets(zone('A')).map((b) => [b.col, round(b.start), round(b.end)])).toEqual([
+      [1, 0, 1],
+      [2, 1, 2],
+      [3, 2.8, 3.8],
+      [4, 3.8, 4.8],
     ])
   })
 })
