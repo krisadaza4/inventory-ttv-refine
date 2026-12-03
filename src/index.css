@@ -3781,3 +3781,60 @@ button.shelf-code.golden {
     height: 58vh;
   }
 }
+
+/* เต็มจอ: ใช้ทั้ง Fullscreen API (:fullscreen) และโหมดขยายเต็มหน้าเมื่อเบราว์เซอร์ไม่รองรับ (.is-full) */
+.shelf3d-full-btn {
+  margin-left: auto;
+}
+
+.shelf-layout.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  margin: 0;
+  padding: 12px;
+  background: var(--bg);
+  overflow: auto;
+  align-items: stretch;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.shelf-layout.is-full .shelf3d-wrap {
+  height: 100%;
+  min-height: 0;
+}
+
+.shelf-layout.is-full .shelf3d {
+  flex: 1;
+  height: auto;
+  min-height: 240px;
+}
+
+.shelf-layout.is-full .shelf-panel {
+  max-height: 100%;
+  overflow: auto;
+}
+
+.shelf-full-messages {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 2;
+  width: min(560px, calc(100% - 24px));
+  transform: translateX(-50%);
+}
+
+.shelf-full-messages > p {
+  margin: 0 0 6px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+}
+
+@media (max-width: 1100px) {
+  .shelf-layout.is-full.with-panel {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .shelf-layout.is-full .shelf-panel {
+    max-height: 45vh;
+  }
+}

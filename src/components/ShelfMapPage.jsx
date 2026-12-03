@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { toIsoDate } from '../lib/dateFormat.js'
 import { PAGE } from '../lib/menu.js'
 import { canEditShelf, canPlaceProducts } from '../lib/roles.js'
@@ -62,6 +62,9 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
   const [confirm, setConfirm] = useState(null)
   const [importOpen, setImportOpen] = useState(false)
   const [view, setView] = useState(VIEW.MAP)
+  // เต็มจอ (มุมมอง 3D + แผงสินค้าในช่อง): ใช้ Fullscreen API ถ้ามี ไม่มี (เช่น iPhone) ขยายเต็มหน้าด้วย CSS แทน
+  const fullscreenRef = useRef(null)
+  const [fullscreen, setFullscreen] = useState(false)
   const [period, setPeriod] = useState(DEFAULT_PERIOD)
   // สถิติการเบิก: โหลดเมื่อเปิด 3D/วิเคราะห์ เก็บพร้อม key (ช่วงวัน) ถ้า key ไม่ตรงกับที่ต้องการ = กำลังโหลด
   const [statsResult, setStatsResult] = useState({
@@ -86,6 +89,23 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
       active = false
     }
   }, [repository, statsKey])
+
+  // ออกจากเต็มจอเมื่อเบราว์เซอร์ออกเอง (กด Esc/ปุ่มย้อนกลับ) หรือกด Esc ในโหมดเต็มหน้า (ไม่ปิดถ้า Esc ใช้ปิดหน้าต่างยืนยัน)
+  useEffect(() => {
+    if (!fullscreen) return undefined
+    const onChange = () => {
+      if (!document.fullscreenElement) setFullscreen(false)
+    }
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !document.fullscreenElement && !document.querySelector('dialog[open]')) setFullscreen(false)
+    }
+    document.addEventListener('fullscreenchange', onChange)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [fullscreen])
 
   const statsReady = statsKey !== null && statsResult.key === statsKey
   const statsMap = useMemo(() => statsByProduct(statsResult.stats), [statsResult.stats])
@@ -285,6 +305,32 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
     if (ok) setZoneCode(code)
   }
 
+  const messages = (
+    <>
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
+      {actionError && (
+        <p className="alert" role="alert">
+          ทำรายการไม่สำเร็จ: {actionError}
+        </p>
+      )}
+    </>
+  )
+
+  const toggleFullscreen = () => {
+    if (fullscreen) {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+      setFullscreen(false)
+      return
+    }
+    setFullscreen(true)
+    const el = fullscreenRef.current
+    if (el?.requestFullscreen && document.fullscreenEnabled) el.requestFullscreen().catch(() => {})
+  }
+
   const cellPanel = selectedInZone && (
     <ShelfCellPanel
       zone={zone}
@@ -336,16 +382,7 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
         }
       />
 
-      {notice && (
-        <p className="notice" role="status">
-          {notice}
-        </p>
-      )}
-      {actionError && (
-        <p className="alert" role="alert">
-          ทำรายการไม่สำเร็จ: {actionError}
-        </p>
-      )}
+      {!fullscreen && messages}
 
       {layoutState === 'loading' && (
         <p className="empty" role="status">
@@ -460,7 +497,8 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
           )}
 
           {view === VIEW.THREE_D && (
-            <div className={selectedInZone ? 'shelf-layout with-panel' : 'shelf-layout'}>
+            <div ref={fullscreenRef} className={`shelf-layout${selectedInZone ? ' with-panel' : ''}${fullscreen ? ' is-full' : ''}`}>
+              {fullscreen && (notice || actionError) && <div className="shelf-full-messages">{messages}</div>}
               <Suspense
                 fallback={
                   <p className="empty" role="status">
@@ -484,6 +522,8 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
                   busy={busy}
                   activeZoneCode={zone?.code ?? null}
                   onSaveZone={saveZone}
+                  fullscreen={fullscreen}
+                  onToggleFullscreen={toggleFullscreen}
                 />
               </Suspense>
               {cellPanel}

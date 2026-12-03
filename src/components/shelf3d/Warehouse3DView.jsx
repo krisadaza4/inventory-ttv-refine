@@ -65,6 +65,8 @@ export default function Warehouse3DView({
   busy,
   activeZoneCode,
   onSaveZone,
+  fullscreen = false,
+  onToggleFullscreen,
 }) {
   const containerRef = useRef(null)
   const sceneRef = useRef(null)
@@ -158,6 +160,17 @@ export default function Warehouse3DView({
             </button>
           )}
         </div>
+        {onToggleFullscreen && (
+          <button
+            type="button"
+            className="btn sm shelf3d-full-btn"
+            aria-pressed={fullscreen}
+            title={fullscreen ? 'ออกจากเต็มจอ (Esc)' : 'ขยายมุมมอง 3D เต็มจอ'}
+            onClick={onToggleFullscreen}
+          >
+            {fullscreen ? '✕ ออกจากเต็มจอ' : '⛶ เต็มจอ'}
+          </button>
+        )}
         {searching && (
           <button type="button" className="btn sm" disabled={hitList.length === 0} onClick={goToHit}>
             {hitList.length === 0 ? 'ไม่พบในผัง' : `ไปช่องที่พบ (${(hitIndex % hitList.length) + 1}/${hitList.length})`}
