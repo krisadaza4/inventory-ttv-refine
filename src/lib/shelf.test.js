@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   cellHue,
+  cellKey,
   defaultGaps,
   formatCellCode,
   gridLayout,
@@ -184,6 +185,42 @@ describe('นำเข้าผังเดิม', () => {
       ['B-09-1', 'ช่องอยู่นอกผัง'],
       ['X-1', 'รหัสช่องไม่ถูกต้อง'],
     ])
+  })
+
+  it('จับคู่ชื่อที่เขียนต่างกันแค่ขีดหรือช่องว่าง ถ้าตรงกับสินค้าตัวเดียว', () => {
+    const products = [
+      { id: 'a', sku: 'GP-001', legacySku: null, name: 'GP-001' },
+      { id: 'b', sku: 'GL-203RI', legacySku: null, name: 'GL-203RI' },
+      { id: 'c', sku: 'GL-702T', legacySku: null, name: 'GL-702T' },
+      { id: 'd', sku: 'GL-101I', legacySku: null, name: 'GL-101I' },
+      { id: 'e', sku: 'X-1', legacySku: null, name: 'X-1' },
+      { id: 'f', sku: 'X1', legacySku: null, name: 'X1 ตัวใหม่' },
+      { id: 'g', sku: 'X 1', legacySku: null, name: 'X 1 รุ่นเก่า' },
+    ]
+    const data = {
+      layout: {
+        'A-01-6': { name: 'GP001', qty: 144 },
+        'A-03-6': { name: 'GL-203 RI', qty: 48 },
+        'A-01-2': { name: 'GL 702 T', qty: 44 },
+        'A-07-6': { name: 'GL-101 I', qty: 96 },
+        'A-07-2': { name: 'WX-106 QC', qty: 6 },
+        'A-08-2': { name: 'x - 1', qty: 1 },
+      },
+      cfg: { A: { cols: 12, lv: 6, gaps: [2, 4, 6, 8, 10] } },
+    }
+    const plan = planLegacyImport(data, products, [zoneA])
+    expect(plan.placements.map((p) => [cellKey(p), p.productId])).toEqual([
+      ['A-01-2', 'c'],
+      ['A-01-6', 'a'],
+      ['A-03-6', 'b'],
+      ['A-07-6', 'd'],
+    ])
+    expect(plan.unmatched.map((u) => [u.code, u.reason])).toEqual([
+      ['A-07-2', 'ไม่พบสินค้าในระบบ'],
+      ['A-08-2', 'ตรงกับสินค้าหลายรายการ'],
+    ])
+    // โซนที่ขนาดและทางเดินเหมือนเดิมไม่ต้องบันทึกซ้ำ
+    expect(plan.zones).toEqual([])
   })
 
   it('นำขนาดโซน ทางเดิน ชื่อช่อง สี และช่องที่ลบมาด้วย', () => {

@@ -196,15 +196,41 @@ export function parseLegacyExport(text) {
   return { data: result, error: null }
 }
 
+// ตัดขีด ช่องว่าง และเครื่องหมายออก: "GL 702 T" / "GL-702T" / "gl702t" ถือเป็นชื่อเดียวกัน
+const compactKey = (text) => normalize(text).replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
+
+// หา: รหัส → รหัสเดิม → ชื่อ (ตรงตัว) แล้วค่อยเทียบแบบตัดขีด/ช่องว่าง
+// แบบหลังรับเฉพาะกรณีที่ตรงกับสินค้าเพียงตัวเดียว กันจับคู่ผิดตัว
 function productFinder(products) {
   const bySku = new Map()
   const byName = new Map()
-  for (const p of products) {
-    for (const sku of [p.sku, p.legacySku]) if (sku && !bySku.has(normalize(sku))) bySku.set(normalize(sku), p)
-    if (!byName.has(normalize(p.name))) byName.set(normalize(p.name), p)
+  const byCompact = new Map()
+  const addCompact = (text, p) => {
+    const key = compactKey(text)
+    if (!key) return
+    const found = byCompact.get(key) ?? new Set()
+    found.add(p)
+    byCompact.set(key, found)
   }
-  return (text) => bySku.get(normalize(text)) ?? byName.get(normalize(text)) ?? null
+  for (const p of products) {
+    for (const sku of [p.sku, p.legacySku]) {
+      if (!sku) continue
+      if (!bySku.has(normalize(sku))) bySku.set(normalize(sku), p)
+      addCompact(sku, p)
+    }
+    if (!byName.has(normalize(p.name))) byName.set(normalize(p.name), p)
+    addCompact(p.name, p)
+  }
+  return (text) => {
+    const exact = bySku.get(normalize(text)) ?? byName.get(normalize(text))
+    if (exact) return { product: exact }
+    const loose = byCompact.get(compactKey(text))
+    if (!loose) return { product: null }
+    return loose.size === 1 ? { product: [...loose][0] } : { product: null, ambiguous: true }
+  }
 }
+
+const sameZoneShape = (a, b) => a.cols === b.cols && a.levels === b.levels && a.gapAfter.join() === b.gapAfter.join()
 
 const legacyColor = (value) => {
   if (value === 'g') return 'gray'
@@ -229,7 +255,7 @@ export function planLegacyImport(data, products, zones) {
     const current = zoneMap.get(code)
     const zone = { code, name: current?.name ?? '', cols, levels, gapAfter, sortOrder: current?.sortOrder ?? zoneMap.size + 1, isNew: !current }
     zoneMap.set(code, zone)
-    zoneUpdates.push(zone)
+    if (!current || !sameZoneShape(current, zone)) zoneUpdates.push(zone)
   }
 
   const cellMap = new Map()
@@ -268,8 +294,8 @@ export function planLegacyImport(data, products, zones) {
     else if (!inside(cell)) unmatched.push({ ...base, reason: 'ช่องอยู่นอกผัง' })
     else if (cellMap.get(cellKey(cell))?.removed) unmatched.push({ ...base, reason: 'ช่องถูกลบออกจากผัง' })
     else {
-      const product = find(name)
-      if (!product) unmatched.push({ ...base, reason: 'ไม่พบสินค้าในระบบ' })
+      const { product, ambiguous } = find(name)
+      if (!product) unmatched.push({ ...base, reason: ambiguous ? 'ตรงกับสินค้าหลายรายการ' : 'ไม่พบสินค้าในระบบ' })
       else placements.push({ ...cell, productId: product.id, product, qty: base.qty !== null && base.qty >= 0 ? base.qty : null })
     }
   }
