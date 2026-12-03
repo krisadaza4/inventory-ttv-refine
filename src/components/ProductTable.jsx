@@ -1,12 +1,35 @@
 import { formatQuantity } from '../lib/numberFormat.js'
 import { MOVEMENT_TYPE, getStockStatus } from '../lib/stockRules.js'
 import ProductThumb from './ProductThumb.jsx'
+import { cellKey } from '../lib/shelf.js'
 import SortHead from './SortHead.jsx'
 import StockBadge from './StockBadge.jsx'
 
+// บรรทัด "ที่เก็บ": ตำแหน่งในผังก่อน ไม่มีในผังแสดงค่า location เดิม
+function ShelfLocation({ product, placements, onOpenShelf }) {
+  if (!placements?.length) return product.location ? <div className="sub">ที่เก็บ: {product.location}</div> : null
+  return (
+    <div className="sub shelf-codes">
+      ที่เก็บ:
+      {placements.map((pl) =>
+        onOpenShelf ? (
+          <button key={pl.id} type="button" className="shelf-code" title="เปิดในผังชั้นวาง" onClick={() => onOpenShelf(pl)}>
+            {cellKey(pl)}
+          </button>
+        ) : (
+          <span key={pl.id} className="shelf-code">
+            {cellKey(pl)}
+          </span>
+        ),
+      )}
+    </div>
+  )
+}
+
 // ตารางสินค้าคงคลัง (เรียงมาแล้วจากหน้าที่เรียกใช้ กดหัวคอลัมน์เพื่อเปลี่ยนการเรียง) hide-sm = ซ่อนบนมือถือ
 // onMove ไม่ส่งมา = ดูอย่างเดียว (Manager / Marketing) ไม่แสดงปุ่มรับเข้า/เบิกออก
-export default function ProductTable({ products, imageUrls, onMove, sort, onSort }) {
+// placementsByProduct (ไม่ส่ง = ไม่แสดง) = ตำแหน่งในผังชั้นวาง กดแล้ว onOpenShelf เปิดผังที่ช่องนั้น
+export default function ProductTable({ products, imageUrls, onMove, sort, onSort, placementsByProduct, onOpenShelf }) {
   const head = { sort, onSort }
   return (
     <div className="table-wrap">
@@ -67,7 +90,7 @@ export default function ProductTable({ products, imageUrls, onMove, sort, onSort
                 {p.name}
                 {p.name !== p.sku && <div className="sub mono show-sm">{p.sku}</div>}
                 {p.barcode && <div className="sub mono">{p.barcode}</div>}
-                {p.location && <div className="sub">ที่เก็บ: {p.location}</div>}
+                <ShelfLocation product={p} placements={placementsByProduct?.get(p.id)} onOpenShelf={onOpenShelf} />
               </td>
               <td className="hide-sm dim">{p.category}</td>
               {/* คอลัมน์คงเหลือไฮไลท์ให้นำสายตา ตัวเลขใช้สีตามสถานะ (ใกล้หมด / หมด) */}

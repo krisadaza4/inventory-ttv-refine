@@ -107,3 +107,73 @@ export function toMonthlySaleRow(sale) {
     updated_at: new Date().toISOString(),
   }
 }
+
+// --- ผังชั้นวาง (supabase/migration_shelf_map.sql) ---
+export const RACK_ZONE_COLUMNS = 'code, name, cols, levels, gap_after, sort_order'
+export const RACK_CELL_COLUMNS = 'zone_code, col, level, label, color, removed'
+export const PLACEMENT_COLUMNS = 'id, product_id, zone_code, col, level, qty'
+
+export function toRackZone(row) {
+  return {
+    code: row.code,
+    name: row.name ?? '',
+    cols: Number(row.cols),
+    levels: Number(row.levels),
+    gapAfter: (row.gap_after ?? []).map(Number),
+    sortOrder: Number(row.sort_order ?? 0),
+  }
+}
+
+export function toRackZoneRow(zone) {
+  return {
+    code: zone.code,
+    name: trimText(zone.name) || null,
+    gap_after: zone.gapAfter ?? [],
+    sort_order: zone.sortOrder ?? 0,
+    updated_at: new Date().toISOString(),
+  }
+}
+
+export function toRackCell(row) {
+  return {
+    zoneCode: row.zone_code,
+    col: Number(row.col),
+    level: Number(row.level),
+    label: row.label ?? '',
+    color: row.color ?? null,
+    removed: Boolean(row.removed),
+  }
+}
+
+export function toRackCellRow(cell) {
+  return {
+    zone_code: cell.zoneCode,
+    col: cell.col,
+    level: cell.level,
+    label: trimText(cell.label) || null,
+    color: cell.color ?? null,
+    removed: Boolean(cell.removed),
+  }
+}
+
+// qty ว่าง = ไม่ระบุจำนวน (null)
+export function toPlacement(row) {
+  return {
+    id: row.id,
+    productId: row.product_id,
+    zoneCode: row.zone_code,
+    col: Number(row.col),
+    level: Number(row.level),
+    qty: trimText(row.qty) === '' ? null : Number(row.qty),
+  }
+}
+
+export function toPlacementRow(placement) {
+  return {
+    product_id: placement.productId,
+    zone_code: placement.zoneCode,
+    col: placement.col,
+    level: placement.level,
+    qty: trimText(placement.qty) === '' ? null : Number(placement.qty),
+  }
+}

@@ -49,3 +49,13 @@ export function canIssueFromPdf(role) {
 export function canRecordMovements(role) {
   return CAN_RECORD.has(role)
 }
+
+// ผังชั้นวาง: แก้โครงผัง (โซน ขนาด ทางเดิน ชื่อ/สีช่อง) ผู้ใช้กำหนด 2026-12-03
+export function canEditShelf(role) {
+  return FULL_ACCESS.has(role)
+}
+
+// ผังชั้นวาง: วาง/ย้าย/เอาสินค้าออกจากช่อง (คนที่บันทึกรับ-เบิกได้)
+export function canPlaceProducts(role) {
+  return CAN_RECORD.has(role)
+}

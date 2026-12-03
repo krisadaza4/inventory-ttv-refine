@@ -2,6 +2,7 @@ import { canAdjust, canManageProducts, canRecordMovements } from './roles.js'
 
 export const PAGE = {
   PRODUCTS: 'products',
+  SHELF: 'shelf',
   MOVE: 'move',
   ADJUST: 'adjust',
   HISTORY: 'history',
@@ -15,6 +16,7 @@ const MENU = [
     label: 'งานประจำวัน',
     items: [
       { page: PAGE.PRODUCTS, label: 'สินค้าคงคลัง', short: 'สินค้า', icon: '▦' },
+      { page: PAGE.SHELF, label: 'ผังชั้นวาง', short: 'ผัง', icon: '▥' },
       { page: PAGE.MOVE, label: 'รับเข้า / เบิกออก', short: 'รับ/เบิก', icon: '⇄', recordOnly: true },
       { page: PAGE.ADJUST, label: 'ปรับยอดสินค้า', short: 'ปรับยอด', icon: '±', adjustOnly: true },
       { page: PAGE.HISTORY, label: 'ประวัติการเคลื่อนไหว', short: 'ประวัติ', icon: '☰' },

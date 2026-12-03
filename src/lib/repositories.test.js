@@ -76,28 +76,38 @@ describe('createRepository', () => {
   it('มีเฉพาะฟังก์ชันตามที่ออกแบบ ลบได้เฉพาะสินค้าผ่าน delete_products', () => {
     const repo = createRepository(fakeClient({ data: [], error: null }))
     expect(Object.keys(repo).sort()).toEqual([
+      'addPlacement',
       'deleteProducts',
+      'deleteZone',
       'getLogoUrl',
       'getMyProfile',
+      'importShelf',
       'insertProducts',
       'listAllMovements',
       'listBundles',
       'listIssuedOrders',
       'listMonthlySales',
       'listMovements',
+      'listPlacements',
       'listProducts',
+      'listShelfLayout',
       'recordMovement',
       'recordMovements',
       'recordOnlineIssue',
       'removeBundle',
+      'removePlacement',
       'removeProductImage',
+      'resizeZone',
       'saveBundle',
+      'saveCell',
       'saveProduct',
+      'saveZone',
       'setProductActive',
       'setProductsActive',
       'setProductsCategory',
       'setReorderPoints',
       'signImageUrls',
+      'updatePlacement',
       'uploadLogo',
       'uploadProductImage',
       'upsertMonthlySales',
@@ -807,5 +817,99 @@ describe('deleteProducts', () => {
     )
     expect(await createRepository(client).deleteProducts(['p1'])).toEqual({ deleted: 0, error: 'ต้องปิดใช้งานก่อนจึงจะลบได้: A' })
     expect(storageCalls(client)).toEqual([])
+  })
+})
+
+describe('ผังชั้นวาง', () => {
+  it('listShelfLayout: แปลงโซนและช่องเป็น camelCase', async () => {
+    const client = fakeClient({
+      data: [{ code: 'A', name: null, cols: 12, levels: 6, gap_after: [2, 4], sort_order: 1, zone_code: 'A', col: 1, level: 6, label: 'หน้า', color: '200', removed: false }],
+      error: null,
+    })
+    const { zones, cells, error } = await createRepository(client).listShelfLayout()
+    expect(error).toBeNull()
+    expect(zones[0]).toEqual({ code: 'A', name: '', cols: 12, levels: 6, gapAfter: [2, 4], sortOrder: 1 })
+    expect(cells[0]).toEqual({ zoneCode: 'A', col: 1, level: 6, label: 'หน้า', color: '200', removed: false })
+    expect(client.calls.filter(([m]) => m === 'from').map(([, t]) => t)).toEqual(['rack_zones', 'rack_cells'])
+  })
+
+  it('listPlacements: qty ว่าง = null', async () => {
+    const client = fakeClient({ data: [{ id: 'x', product_id: 'p1', zone_code: 'A', col: 2, level: 1, qty: null }], error: null })
+    expect((await createRepository(client).listPlacements()).placements).toEqual([
+      { id: 'x', productId: 'p1', zoneCode: 'A', col: 2, level: 1, qty: null },
+    ])
+  })
+
+  it('addPlacement: upsert ตามสินค้า+ช่อง', async () => {
+    const client = fakeClient({ data: null, error: null })
+    await createRepository(client).addPlacement({ productId: 'p1', zoneCode: 'A', col: 3, level: 2, qty: '' })
+    expect(client.calls).toEqual([
+      ['from', 'product_placements'],
+      ['upsert', { product_id: 'p1', zone_code: 'A', col: 3, level: 2, qty: null }, { onConflict: 'product_id,zone_code,col,level' }],
+    ])
+  })
+
+  it('updatePlacement: ไม่มีแถวกลับมา = ไม่พบ/ไม่มีสิทธิ์', async () => {
+    const client = fakeClient({ data: [], error: null })
+    const { error } = await createRepository(client).updatePlacement({ id: 'x', productId: 'p1', zoneCode: 'A', col: 1, level: 1, qty: 3 })
+    expect(error).toBe(ERROR_MESSAGE.NOT_FOUND)
+    expect(client.calls[1]).toEqual(['update', { zone_code: 'A', col: 1, level: 1, qty: 3 }])
+  })
+
+  it('saveCell: ช่องว่างเปล่าลบแถวทิ้ง มีค่า upsert', async () => {
+    const plain = fakeClient({ data: null, error: null })
+    await createRepository(plain).saveCell({ zoneCode: 'A', col: 1, level: 2, label: '', color: null, removed: false })
+    expect(plain.calls.map(([m]) => m)).toEqual(['from', 'delete', 'eq', 'eq', 'eq'])
+
+    const custom = fakeClient({ data: null, error: null })
+    await createRepository(custom).saveCell({ zoneCode: 'A', col: 1, level: 2, label: ' ป้าย ', color: 'gray', removed: false })
+    expect(custom.calls[1]).toEqual([
+      'upsert',
+      { zone_code: 'A', col: 1, level: 2, label: 'ป้าย', color: 'gray', removed: false },
+      { onConflict: 'zone_code,col,level' },
+    ])
+  })
+
+  it('saveZone: โซนใหม่ insert พร้อมขนาด โซนเดิม update', async () => {
+    const created = fakeClient({ data: null, error: null })
+    await createRepository(created).saveZone({ code: 'G', name: '', cols: 5, levels: 4, gapAfter: [], sortOrder: 7, isNew: true })
+    expect(created.calls[1][0]).toBe('insert')
+    expect(created.calls[1][1]).toMatchObject({ code: 'G', name: null, cols: 5, levels: 4, gap_after: [], sort_order: 7 })
+
+    const updated = fakeClient({ data: [{ code: 'A' }], error: null })
+    expect(await createRepository(updated).saveZone({ code: 'A', name: 'หน้าร้าน', gapAfter: [2], sortOrder: 1 })).toEqual({ error: null })
+    expect(updated.calls[1][1]).not.toHaveProperty('cols')
+  })
+
+  it('resizeZone / deleteZone ผ่าน rpc', async () => {
+    const client = fakeClient({ data: null, error: null })
+    const repo = createRepository(client)
+    await repo.resizeZone('A', 10, 5)
+    await repo.deleteZone('B')
+    expect(client.calls).toEqual([
+      ['rpc', 'resize_rack_zone', { p_code: 'A', p_cols: 10, p_levels: 5 }],
+      ['rpc', 'delete_rack_zone', { p_code: 'B' }],
+    ])
+  })
+
+  it('importShelf: บันทึกโซน → ช่อง → สินค้า', async () => {
+    const client = fakeClient({ data: [{ code: 'A' }], error: null })
+    const result = await createRepository(client).importShelf({
+      zones: [{ code: 'A', name: '', cols: 8, levels: 4, gapAfter: [], sortOrder: 1, isNew: false }],
+      cells: [{ zoneCode: 'A', col: 1, level: 1, label: 'x', color: null, removed: false }],
+      placements: [{ productId: 'p1', zoneCode: 'A', col: 1, level: 1, qty: 2 }],
+    })
+    expect(result).toEqual({ saved: 1, error: null })
+    expect(client.calls.filter(([m]) => ['from', 'rpc'].includes(m)).map(([m, t]) => `${m}:${t}`)).toEqual([
+      'from:rack_zones',
+      'rpc:resize_rack_zone',
+      'from:rack_cells',
+      'from:product_placements',
+    ])
+  })
+
+  it('ตารางยังไม่ได้สร้าง: แจ้งให้รัน migration', async () => {
+    const client = fakeClient({ data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.rack_zones'" } })
+    expect((await createRepository(client).listShelfLayout()).error).toBe(ERROR_MESSAGE.SHELF_NOT_INSTALLED)
   })
 })

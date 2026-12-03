@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  shelfSheet,
   backupSheets,
   exportFileName,
   issueSummarySheet,
@@ -222,5 +223,15 @@ describe('issueSummarySheet', () => {
     expect(values(sheet[0])).toContain('ผู้บันทึก')
     expect(values(sheet[1])).toEqual(['A01', 'ฝา', 'Admin', 3, 2, 5, 'ชิ้น'])
     expect(sheet).toHaveLength(2)
+  })
+})
+
+describe('shelfSheet', () => {
+  it('หนึ่งแถวต่อสินค้า ตำแหน่งพร้อมจำนวน', () => {
+    const product = { sku: 'GP001', name: 'GP001', unit: 'ชิ้น', onHand: 288 }
+    const rows = [{ product, placed: 144, gap: -144, placements: [{ zoneCode: 'A', col: 1, level: 6, qty: 144 }, { zoneCode: 'A', col: 2, level: 6, qty: null }] }]
+    const sheet = shelfSheet(rows, (p) => `${p.zoneCode}-${String(p.col).padStart(2, '0')}-${p.level}`)
+    expect(sheet).toHaveLength(2)
+    expect(sheet[1].map((c) => c.value)).toEqual(['GP001', 'GP001', 'ชิ้น', 288, 144, -144, 2, 'A-01-6 (144), A-02-6'])
   })
 })

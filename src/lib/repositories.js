@@ -1,15 +1,25 @@
 import {
   MONTHLY_SALES_COLUMNS,
   MOVEMENT_COLUMNS,
+  PLACEMENT_COLUMNS,
   PRODUCT_COLUMNS,
   PROFILE_COLUMNS,
+  RACK_CELL_COLUMNS,
+  RACK_ZONE_COLUMNS,
   toMonthlySale,
   toMonthlySaleRow,
   toMovement,
+  toPlacement,
+  toPlacementRow,
   toProduct,
   toProductRow,
   toProfile,
+  toRackCell,
+  toRackCellRow,
+  toRackZone,
+  toRackZoneRow,
 } from './mappers.js'
+import { isPlainCell } from './shelf.js'
 import { groupIdsByValue } from './bulkEdit.js'
 import { IMAGE_BUCKET, IMAGE_URL_TTL, LOGO_PATH, imagePathFor } from './productImages.js'
 import { REPAIR_FILTER, REPAIR_TYPES } from './stockRules.js'
@@ -30,6 +40,18 @@ async function run(buildQuery) {
   } catch (thrown) {
     return { data: null, error: toThaiError(thrown) }
   }
+}
+
+// ดึงทุกแถวทีละ EXPORT_PAGE_SIZE (Supabase คืนได้สูงสุด 1000 แถวต่อครั้ง) คืน { rows, error }
+async function fetchAll(buildPage) {
+  const rows = []
+  for (let from = 0; from < EXPORT_MAX_ROWS; from += EXPORT_PAGE_SIZE) {
+    const { data, error } = await run(() => buildPage(from, from + EXPORT_PAGE_SIZE - 1))
+    if (error) return { rows: [], error }
+    rows.push(...(data ?? []))
+    if ((data ?? []).length < EXPORT_PAGE_SIZE) break
+  }
+  return { rows, error: null }
 }
 
 // แก้หลายรายการ: ส่ง id ทีละ UPDATE_BATCH_SIZE (id อยู่ใน URL ห้ามยาวเกิน)
@@ -64,7 +86,7 @@ function filterMovements(query, { productId, type, dateFrom, dateTo }) {
   return q
 }
 
-// ตั้งใจไม่มีฟังก์ชันลบข้อมูลหลัก และบันทึกรายการเคลื่อนไหวผ่าน record_movement เท่านั้น
+// ตั้งใจไม่มีฟังก์ชันลบข้อมูลหลัก (ผังชั้นวางเป็นข้อมูลตำแหน่ง ลบได้) และบันทึกรายการเคลื่อนไหวผ่าน record_movement เท่านั้น
 export function createRepository(client) {
   return {
     // ดึงทีละ EXPORT_PAGE_SIZE เพราะ Supabase คืนได้สูงสุด 1000 แถวต่อครั้ง (เรียงด้วย id ด้วยให้แบ่งหน้าได้แน่นอน)
@@ -293,6 +315,111 @@ export function createRepository(client) {
     async removeBundle(sku) {
       const { error } = await run(() => client.rpc('delete_product_bundle', { p_sku: sku }))
       return { error }
+    },
+
+    // --- ผังชั้นวาง (ข้อมูลตำแหน่ง ไม่ใช่ข้อมูลหลัก จึงลบได้) ---
+
+    // โครงผังทั้งหมด: โซน + ช่องที่ตั้งค่าพิเศษ
+    async listShelfLayout() {
+      const zones = await run(() =>
+        client.from('rack_zones').select(RACK_ZONE_COLUMNS).order('sort_order', { ascending: true }).order('code', { ascending: true }),
+      )
+      if (zones.error) return { zones: [], cells: [], error: zones.error }
+      const cells = await fetchAll((from, to) =>
+        client.from('rack_cells').select(RACK_CELL_COLUMNS).order('zone_code').order('col').order('level').range(from, to),
+      )
+      if (cells.error) return { zones: [], cells: [], error: cells.error }
+      return { zones: (zones.data ?? []).map(toRackZone), cells: cells.rows.map(toRackCell), error: null }
+    },
+
+    // สินค้าในช่องทั้งหมด (ใช้ทั้งหน้าผังและบรรทัด "ที่เก็บ" ในตารางสินค้า)
+    async listPlacements() {
+      const { rows, error } = await fetchAll((from, to) =>
+        client.from('product_placements').select(PLACEMENT_COLUMNS).order('id', { ascending: true }).range(from, to),
+      )
+      return { placements: error ? [] : rows.map(toPlacement), error }
+    },
+
+    // เพิ่มโซนใหม่ (isNew) หรือแก้ชื่อ/ทางเดิน/ลำดับ ขนาดเปลี่ยนผ่าน resizeZone เท่านั้น
+    async saveZone(zone) {
+      const row = toRackZoneRow(zone)
+      if (zone.isNew) {
+        const { error } = await run(() => client.from('rack_zones').insert({ ...row, cols: zone.cols, levels: zone.levels }))
+        return { error }
+      }
+      const { data, error } = await run(() => client.from('rack_zones').update(row).eq('code', zone.code).select('code'))
+      if (error) return { error }
+      return { error: data?.length ? null : ERROR_MESSAGE.NOT_FOUND }
+    },
+
+    async resizeZone(code, cols, levels) {
+      const { error } = await run(() => client.rpc('resize_rack_zone', { p_code: code, p_cols: cols, p_levels: levels }))
+      return { error }
+    },
+
+    async deleteZone(code) {
+      const { error } = await run(() => client.rpc('delete_rack_zone', { p_code: code }))
+      return { error }
+    },
+
+    // ช่องที่ไม่มีชื่อ/สี/ไม่ถูกลบ = ลบแถวทิ้ง (กลับเป็นช่องปกติ)
+    async saveCell(cell) {
+      if (isPlainCell(cell)) {
+        const { error } = await run(() =>
+          client.from('rack_cells').delete().eq('zone_code', cell.zoneCode).eq('col', cell.col).eq('level', cell.level),
+        )
+        return { error }
+      }
+      const { error } = await run(() => client.from('rack_cells').upsert(toRackCellRow(cell), { onConflict: 'zone_code,col,level' }))
+      return { error }
+    },
+
+    // วางสินค้าลงช่อง (มีอยู่แล้วในช่องเดิม = แก้จำนวน)
+    async addPlacement(placement) {
+      const { error } = await run(() =>
+        client.from('product_placements').upsert(toPlacementRow(placement), { onConflict: 'product_id,zone_code,col,level' }),
+      )
+      return { error }
+    },
+
+    // แก้จำนวน หรือย้ายไปช่องอื่น
+    async updatePlacement(placement) {
+      const { product_id: _productId, ...row } = toPlacementRow(placement)
+      const { data, error } = await run(() => client.from('product_placements').update(row).eq('id', placement.id).select('id'))
+      if (error) return { error }
+      return { error: data?.length ? null : ERROR_MESSAGE.NOT_FOUND }
+    },
+
+    async removePlacement(id) {
+      const { error } = await run(() => client.from('product_placements').delete().eq('id', id))
+      return { error }
+    },
+
+    // นำเข้าผังเดิม: โซน → ช่อง → สินค้า หยุดที่ขั้นแรกที่ผิดพลาด คืนจำนวนสินค้าที่วางได้
+    async importShelf({ zones = [], cells = [], placements = [] }) {
+      for (const zone of zones) {
+        const saved = await this.saveZone(zone)
+        if (saved.error) return { saved: 0, error: saved.error }
+        if (!zone.isNew) {
+          const resized = await this.resizeZone(zone.code, zone.cols, zone.levels)
+          if (resized.error) return { saved: 0, error: `โซน ${zone.code}: ${resized.error}` }
+        }
+      }
+      for (let i = 0; i < cells.length; i += IMPORT_BATCH_SIZE) {
+        const batch = cells.slice(i, i + IMPORT_BATCH_SIZE).map(toRackCellRow)
+        const { error } = await run(() => client.from('rack_cells').upsert(batch, { onConflict: 'zone_code,col,level' }))
+        if (error) return { saved: 0, error }
+      }
+      let saved = 0
+      for (let i = 0; i < placements.length; i += IMPORT_BATCH_SIZE) {
+        const batch = placements.slice(i, i + IMPORT_BATCH_SIZE).map(toPlacementRow)
+        const { error } = await run(() =>
+          client.from('product_placements').upsert(batch, { onConflict: 'product_id,zone_code,col,level' }),
+        )
+        if (error) return { saved, error }
+        saved += batch.length
+      }
+      return { saved, error: null }
     },
 
     // ยอดขายรายเดือนทั้งหมด (สินค้า ~ร้อยรายการ × 12 เดือนต่อปี) ดึงทีละ EXPORT_PAGE_SIZE

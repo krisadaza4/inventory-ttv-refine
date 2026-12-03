@@ -24,6 +24,7 @@ const AdjustPage = lazyPage(() => import('./components/AdjustPage.jsx'))
 const ManagePage = lazyPage(() => import('./components/ManagePage.jsx'))
 const HistoryPage = lazyPage(() => import('./components/HistoryPage.jsx'))
 const MonthlySalesPage = lazyPage(() => import('./components/MonthlySalesPage.jsx'))
+const ShelfMapPage = lazyPage(() => import('./components/ShelfMapPage.jsx'))
 
 // หน้าก่อนเข้าโปรแกรม: เข้าสู่ระบบ, กำลังตรวจ, ตั้งค่าไม่ครบ, ไม่มี profile
 function Gate({ children, theme, onToggleTheme }) {
@@ -289,6 +290,12 @@ function Workspace({ profile, repository, theme, onToggleTheme, signingOut, sign
   const [attempt, setAttempt] = useState(0)
   // กดรับเข้า/เบิกออกจากตารางสินค้า: หน้ารับเข้า / เบิกออก (T4.4) เลือกสินค้าและประเภทไว้ให้
   const [moveIntent, setMoveIntent] = useState(null)
+  // ผังชั้นวาง: สินค้าอยู่ช่องไหน (ใช้ทั้งหน้าผังและบรรทัด "ที่เก็บ" ในตารางสินค้า) ยังไม่รัน migration = ว่าง
+  const [placements, setPlacements] = useState([])
+  const [placementsError, setPlacementsError] = useState(null)
+  const [placementsAttempt, setPlacementsAttempt] = useState(0)
+  // กดรหัสช่องในตารางสินค้า: เปิดผังที่ช่องนั้น
+  const [shelfFocus, setShelfFocus] = useState(null)
   // { [imagePath]: signed URL } ขอใหม่ทุกครั้งที่โหลดสินค้า (ลิงก์ใช้ได้ 1 ชั่วโมง)
   const [imageUrls, setImageUrls] = useState({})
   // signed URL ที่ขอไว้แล้ว ใช้ซ้ำจนใกล้หมดอายุ (lib/imageUrlCache.js) imageTick = ตรวจอายุ URL ซ้ำทุก 5 นาทีตอนเปิดหน้าค้างไว้
@@ -381,6 +388,25 @@ function Workspace({ profile, repository, theme, onToggleTheme, signingOut, sign
     }
   }, [repository, attempt])
 
+  useEffect(() => {
+    let active = true
+    repository.listPlacements().then(({ placements: loaded, error }) => {
+      if (!active) return
+      setPlacementsError(error)
+      if (!error) setPlacements(loaded)
+    })
+    return () => {
+      active = false
+    }
+  }, [repository, placementsAttempt])
+
+  const reloadPlacements = () => setPlacementsAttempt((n) => n + 1)
+
+  const openShelf = (cell) => {
+    setShelfFocus((current) => ({ zoneCode: cell.zoneCode, col: cell.col, level: cell.level, seq: (current?.seq ?? 0) + 1 }))
+    setPage(PAGE.SHELF)
+  }
+
   const reloadProducts = () => {
     setLoadState('loading')
     setAttempt((n) => n + 1)
@@ -448,6 +474,8 @@ function Workspace({ profile, repository, theme, onToggleTheme, signingOut, sign
           role={profile.role}
           today={today}
           repository={repository}
+          placements={placements}
+          onOpenShelf={openShelf}
         />
       )}
       <Suspense
@@ -494,6 +522,18 @@ function Workspace({ profile, repository, theme, onToggleTheme, signingOut, sign
         )}
         {currentPage === PAGE.HISTORY && (
           <HistoryPage allProducts={allProducts} repository={repository} />
+        )}
+        {currentPage === PAGE.SHELF && (
+          <ShelfMapPage
+            allProducts={allProducts}
+            imageUrls={imageUrls}
+            role={profile.role}
+            repository={repository}
+            placements={placements}
+            placementsError={placementsError}
+            onPlacementsChanged={reloadPlacements}
+            focus={shelfFocus}
+          />
         )}
         {currentPage === PAGE.SALES && (
           <MonthlySalesPage

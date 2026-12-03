@@ -39,6 +39,16 @@ export const ERROR_MESSAGE = {
   FORBIDDEN: 'ไม่มีสิทธิ์ทำรายการนี้',
   NOT_FOUND: 'ไม่พบรายการนี้ หรือไม่มีสิทธิ์แก้ไข',
   IMAGE_TOO_LARGE: 'ไฟล์รูปใหญ่เกินกำหนด',
+  SHELF_NOT_INSTALLED: 'ยังไม่ได้ติดตั้งผังชั้นวางในฐานข้อมูล (รัน supabase/migration_shelf_map.sql)',
+  SHELF_FORBIDDEN: 'แก้ผังชั้นวางได้เฉพาะ Developer และ Store/QC',
+  SHELF_CELL_INVALID: 'ไม่มีช่องนี้ในผัง',
+  SHELF_CELL_REMOVED: 'ช่องนี้ถูกลบออกจากผังอยู่ คืนช่องก่อน',
+  SHELF_CELL_NOT_EMPTY: 'ช่องนี้ยังมีสินค้าอยู่ เอาสินค้าออกก่อนลบช่อง',
+  SHELF_RESIZE_BLOCKED: 'มีสินค้าอยู่ในคอลัมน์หรือชั้นที่จะตัดออก ย้ายสินค้าก่อน',
+  SHELF_ZONE_NOT_EMPTY: 'โซนนี้ยังมีสินค้าอยู่ ย้ายสินค้าออกก่อนลบโซน',
+  SHELF_SIZE_INVALID: 'จำนวนคอลัมน์ต้องอยู่ระหว่าง 1-60 และชั้น 1-12',
+  DUPLICATE_PLACEMENT: 'สินค้านี้อยู่ในช่องนั้นแล้ว',
+  DUPLICATE_ZONE: 'มีโซนรหัสนี้อยู่แล้ว',
   UNKNOWN: 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง',
 }
 
@@ -59,6 +69,13 @@ const BY_HINT = {
   product_delete_active: ERROR_MESSAGE.PRODUCT_DELETE_ACTIVE,
   product_delete_in_bundle: ERROR_MESSAGE.PRODUCT_DELETE_IN_BUNDLE,
   product_delete_empty: ERROR_MESSAGE.PRODUCT_DELETE_EMPTY,
+  shelf_forbidden: ERROR_MESSAGE.SHELF_FORBIDDEN,
+  shelf_cell_invalid: ERROR_MESSAGE.SHELF_CELL_INVALID,
+  shelf_cell_removed: ERROR_MESSAGE.SHELF_CELL_REMOVED,
+  shelf_cell_not_empty: ERROR_MESSAGE.SHELF_CELL_NOT_EMPTY,
+  shelf_resize_blocked: ERROR_MESSAGE.SHELF_RESIZE_BLOCKED,
+  shelf_zone_not_empty: ERROR_MESSAGE.SHELF_ZONE_NOT_EMPTY,
+  shelf_size_invalid: ERROR_MESSAGE.SHELF_SIZE_INVALID,
   invalid_type: ERROR_MESSAGE.INVALID_TYPE,
   adjust_admin_only: ERROR_MESSAGE.ADJUST_ADMIN_ONLY,
   write_off_admin_only: ERROR_MESSAGE.WRITE_OFF_ADMIN_ONLY,
@@ -91,6 +108,8 @@ const BY_CODE = {
   22007: ERROR_MESSAGE.INVALID_DATA, // invalid_datetime_format
   22008: ERROR_MESSAGE.INVALID_DATA, // datetime_field_overflow
   42501: ERROR_MESSAGE.FORBIDDEN, // insufficient_privilege / ผิดนโยบาย RLS
+  PGRST205: ERROR_MESSAGE.SHELF_NOT_INSTALLED, // ไม่พบตาราง (ตารางเดียวที่อาจยังไม่ได้สร้างคือผังชั้นวาง)
+  '42P01': ERROR_MESSAGE.SHELF_NOT_INSTALLED, // undefined_table
 }
 
 // unique_violation: แยกจากชื่อ constraint ใน schema.sql
@@ -100,6 +119,8 @@ function duplicateMessage(error) {
   if (text.includes('products_barcode_unique')) return ERROR_MESSAGE.DUPLICATE_BARCODE
   if (text.includes('online_issued_orders_pkey')) return ERROR_MESSAGE.DUPLICATE_ORDER
   if (text.includes('product_bundles_pkey')) return ERROR_MESSAGE.BUNDLE_DUPLICATE
+  if (text.includes('product_placements_unique')) return ERROR_MESSAGE.DUPLICATE_PLACEMENT
+  if (text.includes('rack_zones_pkey')) return ERROR_MESSAGE.DUPLICATE_ZONE
   return ERROR_MESSAGE.DUPLICATE
 }
 

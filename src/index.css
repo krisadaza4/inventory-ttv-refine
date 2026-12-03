@@ -3230,3 +3230,397 @@ td.col-stock.stock-out b {
 .btn.btn-delete:hover:not(:disabled) {
   filter: brightness(1.1);
 }
+
+/* ===== ผังชั้นวาง (ShelfMapPage) ===== */
+:root {
+  --shelf-l: 88%;
+  --shelf-sat: 60%;
+  --shelf-tag: #fff3a3;
+  --shelf-tag-text: #3d3300;
+  --shelf-hl: #ea580c;
+}
+
+:root[data-theme='dark'] {
+  --shelf-l: 27%;
+  --shelf-sat: 38%;
+  --shelf-tag: #4a4214;
+  --shelf-tag-text: #f5e9a8;
+  --shelf-hl: #fb923c;
+}
+
+.shelf-tabs {
+  flex: 1 1 100%;
+}
+
+.shelf-meta {
+  padding: 8px 14px 0;
+  font-size: 13px;
+}
+
+.shelf-tools {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.shelf-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.shelf-stepper input {
+  width: 160px;
+}
+
+.shelf-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 14px 0;
+  align-items: start;
+}
+
+.shelf-layout.with-panel {
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+
+.shelf-scroll {
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.shelf-grid {
+  display: grid;
+  gap: 4px;
+}
+
+.shelf-colhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0 2px;
+}
+
+.shelf-colhead .btn.sm {
+  padding: 0 6px;
+  font-size: 11px;
+  min-height: 0;
+}
+
+.shelf-cell {
+  display: flex;
+  flex-direction: column;
+  min-height: 86px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-h);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.shelf-cell:hover {
+  border-color: var(--primary);
+}
+
+.shelf-cell:focus-visible {
+  outline: 3px solid var(--shelf-hl);
+  outline-offset: 1px;
+}
+
+.shelf-cell.toned .shelf-body {
+  background: hsl(var(--shelf-h) var(--shelf-s, var(--shelf-sat)) var(--shelf-l));
+}
+
+.shelf-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 6px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.shelf-body b {
+  font-size: 15px;
+}
+
+.shelf-body small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.shelf-cell.toned .shelf-body small {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.shelf-tag {
+  background: var(--shelf-tag);
+  color: var(--shelf-tag-text);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shelf-cell.ground .shelf-tag {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.shelf-cell.gone {
+  opacity: 0.45;
+  border-style: dashed;
+  background: transparent;
+}
+
+.shelf-cell.gone .shelf-body {
+  background: transparent;
+}
+
+/* outline วาดทับพื้นสีของช่อง (box-shadow inset ถูกพื้นสีบัง) */
+.shelf-cell.hit {
+  outline: 3px solid var(--shelf-hl);
+  outline-offset: -3px;
+}
+
+.shelf-cell.hit .shelf-tag {
+  background: var(--shelf-hl);
+  color: #fff;
+}
+
+.shelf-cell.sel {
+  outline: 4px solid var(--primary);
+  outline-offset: -4px;
+  border-color: var(--primary);
+}
+
+.shelf-panel {
+  position: sticky;
+  top: 0;
+  margin: 0;
+}
+
+.shelf-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.shelf-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.shelf-panel-body .empty {
+  padding: 8px 0;
+  margin: 0;
+}
+
+.shelf-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shelf-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shelf-item-head {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.shelf-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.shelf-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.shelf-qty {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.shelf-qty input.short {
+  width: 110px;
+}
+
+.shelf-subhead {
+  font-weight: 700;
+  color: var(--text-h);
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.shelf-add {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shelf-warn {
+  color: var(--low);
+  font-weight: 600;
+}
+
+.shelf-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.shelf-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.shelf-swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: hsl(var(--shelf-h) var(--shelf-s, 70%) 62%);
+  cursor: pointer;
+}
+
+.shelf-swatch.auto {
+  background: repeating-linear-gradient(45deg, #c4c4c4 0 4px, #fff 4px 8px);
+}
+
+.shelf-swatch[aria-pressed='true'] {
+  outline: 3px solid var(--shelf-hl);
+  outline-offset: 1px;
+}
+
+.shelf-codes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.shelf-code {
+  font: 600 12px/1.4 var(--sans);
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-h);
+}
+
+button.shelf-code {
+  cursor: pointer;
+}
+
+button.shelf-code:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.shelf-summary {
+  width: 100%;
+}
+
+.shelf-summary tfoot td {
+  font-weight: 600;
+  background: var(--surface-2);
+}
+
+.shelf-import-dialog {
+  width: min(720px, calc(100vw - 24px));
+}
+
+.shelf-import-dialog .panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.shelf-import-dialog .view-tabs {
+  margin: 0;
+}
+
+.shelf-import-source {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shelf-import-counts {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.shelf-import-table {
+  max-height: 220px;
+  overflow: auto;
+}
+
+.shelf-import-list {
+  columns: 2;
+  margin: 6px 0 0;
+  padding-left: 20px;
+  font-size: 13px;
+}
+
+@media (max-width: 1100px) {
+  .shelf-layout.with-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shelf-panel {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .shelf-cell {
+    min-height: 74px;
+  }
+
+  .shelf-import-list {
+    columns: 1;
+  }
+}

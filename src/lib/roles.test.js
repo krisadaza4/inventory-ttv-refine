@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ROLE, ROLE_LABEL, canAdjust, canIssueFromPdf, canManageProducts, canRecordMovements, canWriteOff } from './roles.js'
+import { ROLE, ROLE_LABEL, canAdjust, canEditShelf, canIssueFromPdf, canManageProducts, canPlaceProducts, canRecordMovements, canWriteOff } from './roles.js'
 
 const ALL_ROLES = Object.values(ROLE)
 
@@ -27,6 +27,7 @@ describe('สิทธิ์เต็ม (จัดการสินค้า �
     ['canAdjust', canAdjust],
     ['canWriteOff', canWriteOff],
     ['canIssueFromPdf', canIssueFromPdf],
+    ['canEditShelf', canEditShelf],
   ]) {
     it(`${name}: admin และ Store/QC ได้ ที่เหลือไม่ได้`, () => {
       expect(can(ROLE.ADMIN)).toBe(true)
@@ -41,6 +42,14 @@ describe('สิทธิ์เต็ม (จัดการสินค้า �
       for (const value of [undefined, null, '', 'Admin', 'owner', 'STORE_QC']) expect(can(value)).toBe(false)
     })
   }
+})
+
+describe('canPlaceProducts', () => {
+  it('ใช้สิทธิ์เดียวกับการบันทึกรับ-เบิก', () => {
+    for (const value of [ROLE.ADMIN, ROLE.STORE_QC, ROLE.STAFF, ROLE.MANAGER, ROLE.MARKETING, ROLE.ACCOUNTING, null, 'owner']) {
+      expect(canPlaceProducts(value)).toBe(canRecordMovements(value))
+    }
+  })
 })
 
 describe('canRecordMovements', () => {

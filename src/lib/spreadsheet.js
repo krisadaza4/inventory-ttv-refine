@@ -140,3 +140,20 @@ export function backupSheets({ products, movements, sales }) {
 export function exportFileName(kind, today) {
   return `inventory-${kind}-${today}.xlsx`
 }
+
+// ผังชั้นวาง: สรุปสินค้าในผัง (rows จาก summarizeShelf, codeOf = แปลง placement เป็นรหัสช่อง)
+export function shelfSheet(rows, codeOf) {
+  return [
+    header(['รหัสสินค้า', 'ชื่อสินค้า', 'หน่วย', 'คงเหลือในระบบ', 'รวมในผัง', 'ต่าง (ผัง − ระบบ)', 'จำนวนช่อง', 'ตำแหน่ง (จำนวน)']),
+    ...rows.map((r) => [
+      text(r.product.sku),
+      text(r.product.name),
+      text(r.product.unit),
+      number(r.product.onHand),
+      optionalNumber(r.placed),
+      optionalNumber(r.gap),
+      number(r.placements.length),
+      text(r.placements.map((p) => (p.qty === null ? codeOf(p) : `${codeOf(p)} (${p.qty})`)).join(', ')),
+    ]),
+  ]
+}

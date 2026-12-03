@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toIsoDate } from '../lib/dateFormat.js'
 import { PAGE } from '../lib/menu.js'
 import { canRecordMovements } from '../lib/roles.js'
@@ -13,6 +13,7 @@ import {
   searchProducts,
   sortProducts,
 } from '../lib/stockRules.js'
+import { placementsByProduct } from '../lib/shelf.js'
 import { exportFileName, productSheet } from '../lib/spreadsheet.js'
 import BulkReceivePanel from './BulkReceivePanel.jsx'
 import ExportButton from './ExportButton.jsx'
@@ -55,10 +56,13 @@ export default function ProductsPage({
   role,
   today,
   repository,
+  placements = [],
+  onOpenShelf,
 }) {
   // Manager / Marketing ดูอย่างเดียว: ไม่มีปุ่มรับเข้า/เบิกออก
   const canRecord = canRecordMovements(role)
   const [query, setQuery] = useState('')
+  const shelfByProduct = useMemo(() => placementsByProduct(placements), [placements])
   // แผงรับเข้าหลายรายการ
   const [bulkOpen, setBulkOpen] = useState(false)
   // หน้าต่างสรุปสินค้าใกล้หมด (ทุกบทบาท)
@@ -262,6 +266,8 @@ export default function ProductsPage({
             products={visible}
             imageUrls={imageUrls}
             onMove={canRecord ? onMove : undefined}
+            placementsByProduct={shelfByProduct}
+            onOpenShelf={onOpenShelf}
             sort={sort}
             onSort={sortBy}
           />
