@@ -829,7 +829,7 @@ describe('ผังชั้นวาง', () => {
     })
     const { zones, cells, error } = await createRepository(client).listShelfLayout()
     expect(error).toBeNull()
-    expect(zones[0]).toEqual({ code: 'A', name: '', cols: 12, levels: 6, gapAfter: [2, 4], sortOrder: 1, floorX: null, floorY: null, rotationDeg: 0 })
+    expect(zones[0]).toEqual({ code: 'A', name: '', cols: 12, levels: 6, gapAfter: [2, 4], sortOrder: 1, floorX: null, floorY: null, rotationDeg: 0, colsReversed: false })
     expect(cells[0]).toEqual({ zoneCode: 'A', col: 1, level: 6, label: 'หน้า', color: '200', removed: false })
     expect(client.calls.filter(([m]) => m === 'from').map(([, t]) => t)).toEqual(['rack_zones', 'rack_cells'])
   })
@@ -885,11 +885,12 @@ describe('ผังชั้นวาง', () => {
   it('saveZone: บันทึกตำแหน่งบนพื้นเมื่อส่งมาเท่านั้น', async () => {
     const client = fakeClient({ data: [{ code: 'A' }], error: null })
     const repo = createRepository(client)
-    await repo.saveZone({ code: 'A', name: '', gapAfter: [], sortOrder: 1, floorX: 1.5, floorY: 0, rotationDeg: 90 })
+    await repo.saveZone({ code: 'A', name: '', gapAfter: [], sortOrder: 1, floorX: 1.5, floorY: 0, rotationDeg: 90, colsReversed: true })
     await repo.saveZone({ code: 'A', name: '', gapAfter: [], sortOrder: 1 })
     const updates = client.calls.filter(([m]) => m === 'update').map(([, row]) => row)
-    expect(updates[0]).toMatchObject({ floor_x: 1.5, floor_y: 0, rotation_deg: 90 })
+    expect(updates[0]).toMatchObject({ floor_x: 1.5, floor_y: 0, rotation_deg: 90, cols_reversed: true })
     expect(updates[1]).not.toHaveProperty('floor_x')
+    expect(updates[1]).not.toHaveProperty('cols_reversed')
   })
 
   it('movementStats: สถิติการเบิกผ่าน rpc', async () => {

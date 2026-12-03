@@ -4,6 +4,7 @@
 // ขนาดอ้างอิงจากแบบ Selective Pallet Rack (shelf-stock/Dwg.2.pdf): ช่องแร็คกว้าง 2,700 มม. วาง 2 พาเลท
 // เสาตั้ง 90 มม. ลึก 1,000 มม. ชั้นละ 2,000 มม. ชั้น 1 วางบนพื้น เสาสูงเลยคานบนสุด 1,000 มม. ทางเดิน 3,300 มม.
 // คอลัมน์ในผัง = ตำแหน่งพาเลทหนึ่งตำแหน่ง ปุ่ม "เว้น" ในผัง 2D = ตำแหน่งเสาตั้งระหว่างช่องแร็ค
+// colsReversed: นับคอลัมน์จากขวาเมื่อยืนหน้าแร็ค (แถวที่หันหน้าไปอีกทาง แต่นับเลขตามแปลนเดียวกับแถวอื่น)
 
 export const BAY = {
   width: 1.35, // ความกว้างต่อคอลัมน์ (ตำแหน่งพาเลท) = 2,700 / 2
@@ -29,7 +30,7 @@ export const zoneHeight = (zone) => BAY.baseHeight + zone.levels * BAY.levelHeig
 // ความสูงเสาตั้ง = คานบนสุด (ใต้ชั้นบนสุด) + ส่วนเลยขึ้นไป
 export const uprightHeight = (zone) => BAY.baseHeight + Math.max(0, zone.levels - 1) * BAY.levelHeight + BAY.topExtra
 
-// ช่วงของแต่ละคอลัมน์ตามแกน x ของโซน [{ col, start, end }]
+// ช่วงของแต่ละคอลัมน์ตามแกน x ของโซน [{ col, start, end }] เรียงตามเลขคอลัมน์
 export function columnOffsets(zone) {
   const gaps = new Set(zone.gapAfter ?? [])
   const columns = []
@@ -39,7 +40,8 @@ export function columnOffsets(zone) {
     x += BAY.width
     if (gaps.has(col) && col < zone.cols) x += BAY.gap
   }
-  return columns
+  if (!zone.colsReversed) return columns
+  return columns.map((c) => ({ col: c.col, start: x - c.end, end: x - c.start }))
 }
 
 // ช่องแร็ค (bay) = กลุ่มคอลัมน์ที่อยู่ระหว่างเสาตั้งสองต้น [{ start, end, cols: [1, 2] }]
@@ -52,7 +54,8 @@ export function rackBays(zone) {
       current = { start: column.start, end: column.end, cols: [] }
       bays.push(current)
     }
-    current.end = column.end
+    current.start = Math.min(current.start, column.start)
+    current.end = Math.max(current.end, column.end)
     current.cols.push(column.col)
     if (gaps.has(column.col)) current = null
   }
@@ -72,7 +75,7 @@ export function cellLocalCenter(zone, col, level) {
 // กึ่งกลางเสาตั้ง: หัวท้ายของทุกช่องแร็ค ช่องที่ติดกันใช้เสาร่วมกัน (เสาอยู่ในช่องเว้นพอดี)
 export function postOffsets(zone) {
   const xs = []
-  for (const bay of rackBays(zone)) {
+  for (const bay of [...rackBays(zone)].sort((a, b) => a.start - b.start)) {
     const left = bay.start - BAY.gap / 2
     if (!xs.length || Math.abs(xs[xs.length - 1] - left) > 1e-9) xs.push(left)
     xs.push(bay.end + BAY.gap / 2)

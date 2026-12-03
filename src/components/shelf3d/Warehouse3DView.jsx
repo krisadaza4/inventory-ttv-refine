@@ -29,6 +29,16 @@ function FloorTools({ zone, placement, busy, onSaveZone }) {
           {m.label}
         </button>
       ))}
+      <button
+        type="button"
+        className="btn sm"
+        aria-pressed={zone.colsReversed === true}
+        title="แถวที่หันหน้าไปอีกทางแต่นับเลขคอลัมน์ตามแปลนเดียวกับแถวอื่น: คอลัมน์ 1 อยู่ทางขวาเมื่อยืนหน้าแร็ค"
+        disabled={busy}
+        onClick={() => onSaveZone({ ...zone, colsReversed: !zone.colsReversed })}
+      >
+        นับคอลัมน์จากขวา
+      </button>
       {!placement.auto && (
         <button type="button" className="btn sm" disabled={busy} onClick={() => onSaveZone({ ...zone, floorX: null, floorY: null, rotationDeg: 0 })}>
           จัดอัตโนมัติ

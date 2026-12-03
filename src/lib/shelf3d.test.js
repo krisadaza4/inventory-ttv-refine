@@ -47,6 +47,20 @@ describe('ขนาดแร็ค', () => {
     expect(postOffsets(zone('A', { gapAfter: [] }))).toHaveLength(2)
   })
 
+  it('นับคอลัมน์จากขวา: คอลัมน์ 1 อยู่ปลายขวาของแร็ค ช่องแร็คและเสาตามไปด้วย', () => {
+    const round = (x) => Math.round(x * 1000) / 1000
+    const normal = zone('A', { gapAfter: [3], cols: 5 })
+    const reversed = { ...normal, colsReversed: true }
+    const length = zoneLength(normal)
+    expect(round(cellLocalCenter(reversed, 1, 1).x)).toBe(round(length - cellLocalCenter(normal, 1, 1).x))
+    expect(round(cellLocalCenter(reversed, 5, 1).x)).toBe(round(BAY.width / 2))
+    expect(rackBays(reversed).map((b) => [b.cols, round(b.start), round(b.end)])).toEqual([
+      [[1, 2, 3], round(length - 3 * BAY.width), round(length)],
+      [[4, 5], 0, round(2 * BAY.width)],
+    ])
+    expect(postOffsets(reversed).map(round)).toEqual([round(-BAY.gap / 2), round(2 * BAY.width + BAY.gap / 2), round(length + BAY.gap / 2)])
+  })
+
   it('ชั้น 1 วางบนพื้น เสาสูงเลยคานบนสุดตามแบบ', () => {
     expect(cellLocalCenter(zone('A'), 1, 1).y).toBeCloseTo(BAY.baseHeight + BAY.levelHeight / 2)
     expect(uprightHeight({ levels: 6 })).toBeCloseTo(BAY.baseHeight + 5 * BAY.levelHeight + BAY.topExtra)

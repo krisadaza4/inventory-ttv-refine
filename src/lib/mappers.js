@@ -109,7 +109,7 @@ export function toMonthlySaleRow(sale) {
 }
 
 // --- ผังชั้นวาง (supabase/migration_shelf_map.sql) ---
-export const RACK_ZONE_COLUMNS = 'code, name, cols, levels, gap_after, sort_order, floor_x, floor_y, rotation_deg'
+export const RACK_ZONE_COLUMNS = 'code, name, cols, levels, gap_after, sort_order, floor_x, floor_y, rotation_deg, cols_reversed'
 export const RACK_CELL_COLUMNS = 'zone_code, col, level, label, color, removed'
 export const PLACEMENT_COLUMNS = 'id, product_id, zone_code, col, level, qty'
 
@@ -127,10 +127,11 @@ export function toRackZone(row) {
     floorX: optionalNumber(row.floor_x),
     floorY: optionalNumber(row.floor_y),
     rotationDeg: Number(row.rotation_deg ?? 0),
+    colsReversed: row.cols_reversed === true,
   }
 }
 
-// ตำแหน่งบนพื้นบันทึกเฉพาะเมื่อส่งมา (การนำเข้าผัง/แก้ชื่อโซนไม่ทับตำแหน่งที่จัดไว้)
+// ตำแหน่งบนพื้นและทิศการนับคอลัมน์บันทึกเฉพาะเมื่อส่งมา (การนำเข้าผัง/แก้ชื่อโซนไม่ทับค่าที่จัดไว้)
 export function toRackZoneRow(zone) {
   return {
     code: zone.code,
@@ -138,6 +139,7 @@ export function toRackZoneRow(zone) {
     gap_after: zone.gapAfter ?? [],
     sort_order: zone.sortOrder ?? 0,
     ...(zone.floorX === undefined ? {} : { floor_x: zone.floorX, floor_y: zone.floorY ?? null, rotation_deg: zone.rotationDeg ?? 0 }),
+    ...(zone.colsReversed === undefined ? {} : { cols_reversed: zone.colsReversed === true }),
     updated_at: new Date().toISOString(),
   }
 }
