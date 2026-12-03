@@ -4,7 +4,17 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
 import { formatCellCode } from '../../lib/shelf.js'
-import { BAY, bayOffsets, cellLocalCenter, cellWorldCenter, frontDirection, postOffsets, warehouseBounds, zoneHeight } from '../../lib/shelf3d.js'
+import {
+  BAY,
+  cellLocalCenter,
+  cellWorldCenter,
+  columnOffsets,
+  frontDirection,
+  postOffsets,
+  rackBays,
+  uprightHeight,
+  warehouseBounds,
+} from '../../lib/shelf3d.js'
 
 // แร็คแบบ selective pallet rack: เสาตั้งสีน้ำเงิน ค้ำทแยงด้านข้าง คานสีส้ม แผ่นชั้นสีเทา ป้ายรหัสสีขาวบนหัวแร็ค
 const THEME = {
@@ -30,15 +40,15 @@ const THEME = {
   },
 }
 
-const CELL_FILL = { w: 0.82, h: 0.7, d: 0.8 }
+// ขนาดชิ้นส่วนตามแบบ Dwg.2.pdf (เมตร): เสา 90 มม. ค้ำ C-40 คาน 125x50 มม.
+const CELL_FILL = { w: 0.82, h: 0.7, d: 0.9 }
 const EMPTY_HEIGHT = 0.03
-const UPRIGHT = 0.07 // หน้าตัดเสาตั้ง
-const BRACE = 0.028 // ค้ำทแยง/ค้ำนอน
-const BRACE_STEP = 0.7 // ระยะสูงต่อหนึ่งช่วงค้ำทแยง
-const BEAM = { h: 0.08, t: 0.05 }
-const DECK = 0.025
-const TOP_EXTRA = 0.16 // เสาตั้งสูงเลยชั้นบนสุด (ที่ติดป้าย)
-const SIGN = { w: 0.62, h: 0.22, t: 0.015, px: 256, py: 96, perRow: 4 }
+const UPRIGHT = 0.09 // หน้าตัดเสาตั้ง
+const BRACE = 0.04 // ค้ำทแยง/ค้ำนอน
+const BRACE_STEP = 1.1 // ระยะสูงต่อหนึ่งช่วงค้ำทแยง
+const BEAM = { h: 0.125, t: 0.05 }
+const DECK = 0.03
+const SIGN = { w: 0.9, h: 0.32, t: 0.02, px: 256, py: 96, perRow: 4 }
 const CLICK_SLOP = 6 // px: เลื่อนเมาส์เกินนี้ถือว่าหมุนกล้อง ไม่ใช่คลิก
 const FLY_MS = 550
 
@@ -243,13 +253,11 @@ export class WarehouseScene {
       const group = new THREE.Group()
       group.position.set(placement.x, 0, placement.z)
       group.rotation.y = (placement.rotation * Math.PI) / 180
-      const height = zoneHeight(zone)
 
-      const top = height + TOP_EXTRA
-      const bays = bayOffsets(zone)
+      const top = uprightHeight(zone)
       group.add(this.buildFrames(zone, top))
-      group.add(this.buildBeams(zone, bays, top))
-      group.add(...this.buildSigns(zone, bays, top))
+      group.add(this.buildBeams(zone, top, removed))
+      group.add(...this.buildSigns(zone, top))
 
       const keys = []
       for (let col = 1; col <= zone.cols; col += 1) {
@@ -266,7 +274,7 @@ export class WarehouseScene {
       this.cellMeshes.push(cellMesh)
 
       const zoneLabel = label('shelf3d-label zone', zone.name ? `โซน ${zone.code} · ${zone.name}` : `โซน ${zone.code}`)
-      zoneLabel.position.set(placement.length / 2, top + SIGN.h + 0.35, BAY.depth / 2)
+      zoneLabel.position.set(placement.length / 2, top + SIGN.h + 0.7, BAY.depth / 2)
       group.add(zoneLabel)
 
       const pad = new THREE.Mesh(new THREE.PlaneGeometry(placement.length + 0.6, BAY.depth + 0.6), this.materials.zone)
@@ -301,8 +309,8 @@ export class WarehouseScene {
     const z0 = UPRIGHT
     const z1 = BAY.depth - UPRIGHT
     const span = z1 - z0
-    const bottom = 0.14
-    const ceiling = top - 0.1
+    const bottom = 0.15
+    const ceiling = top - 0.15
     const segments = Math.max(2, Math.round((ceiling - bottom) / BRACE_STEP))
     const rise = (ceiling - bottom) / segments
     const length = Math.hypot(span, rise)
@@ -338,33 +346,40 @@ export class WarehouseScene {
     return mesh
   }
 
-  // คานหน้า-หลังสีส้มใต้ทุกชั้น + แผ่นชั้นสีเทา + คานยึดหัวแร็คด้านหน้า (ที่ติดป้าย)
-  buildBeams(zone, bays, top) {
+  // คานหน้า-หลังสีส้ม + แผ่นชั้นสีเทา ใต้ชั้น 2 ขึ้นไป (ชั้น 1 วางบนพื้น) ข้ามชั้นที่ปิดทั้งช่องแร็ค (เช่น ช่องทางรถลอด)
+  // และคานยึดหัวแร็คด้านหน้า (ที่ติดป้าย)
+  buildBeams(zone, top, removed) {
+    const levels = []
+    const bays = rackBays(zone)
+    for (const bay of bays) {
+      for (let level = 2; level <= zone.levels; level += 1) {
+        if (bay.cols.some((col) => !removed.has(formatCellCode(zone.code, col, level)))) levels.push({ bay, level })
+      }
+    }
     const m = new THREE.Matrix4()
     const p = new THREE.Vector3()
     const q = new THREE.Quaternion()
     const s = new THREE.Vector3()
-    const beams = new THREE.InstancedMesh(this.box, this.materials.beam, bays.length * zone.levels * 2)
-    const decks = new THREE.InstancedMesh(this.box, this.materials.deck, bays.length * zone.levels)
-    const ties = new THREE.InstancedMesh(this.box, this.materials.upright, bays.length)
-    let b = 0
-    let d = 0
-    bays.forEach((bay, t) => {
+    const beams = new THREE.InstancedMesh(this.box, this.materials.beam, Math.max(1, levels.length * 2))
+    const decks = new THREE.InstancedMesh(this.box, this.materials.deck, Math.max(1, levels.length))
+    const ties = new THREE.InstancedMesh(this.box, this.materials.upright, Math.max(1, bays.length))
+    beams.count = levels.length * 2
+    decks.count = levels.length
+    ties.count = bays.length
+    levels.forEach(({ bay, level }, i) => {
       const mid = (bay.start + bay.end) / 2
-      const clear = bay.end - bay.start - UPRIGHT
-      for (let level = 1; level <= zone.levels; level += 1) {
-        const y = BAY.baseHeight + (level - 1) * BAY.levelHeight
-        for (const z of [BEAM.t / 2, BAY.depth - BEAM.t / 2]) {
-          m.compose(p.set(mid, y - BEAM.h / 2, z), q, s.set(clear, BEAM.h, BEAM.t))
-          beams.setMatrixAt(b, m)
-          b += 1
-        }
-        m.compose(p.set(mid, y - DECK / 2, BAY.depth / 2), q, s.set(clear, DECK, BAY.depth - BEAM.t))
-        decks.setMatrixAt(d, m)
-        d += 1
-      }
-      m.compose(p.set(mid, top - 0.04, BAY.depth - UPRIGHT / 2), q, s.set(clear, 0.05, 0.04))
-      ties.setMatrixAt(t, m)
+      const span = bay.end - bay.start
+      const y = BAY.baseHeight + (level - 1) * BAY.levelHeight
+      ;[BEAM.t / 2, BAY.depth - BEAM.t / 2].forEach((z, k) => {
+        m.compose(p.set(mid, y - BEAM.h / 2, z), q, s.set(span, BEAM.h, BEAM.t))
+        beams.setMatrixAt(i * 2 + k, m)
+      })
+      m.compose(p.set(mid, y - DECK / 2, BAY.depth / 2), q, s.set(span, DECK, BAY.depth - BEAM.t))
+      decks.setMatrixAt(i, m)
+    })
+    bays.forEach((bay, i) => {
+      m.compose(p.set((bay.start + bay.end) / 2, top - 0.05, BAY.depth - UPRIGHT / 2), q, s.set(bay.end - bay.start, 0.06, 0.05))
+      ties.setMatrixAt(i, m)
     })
     const group = new THREE.Group()
     for (const mesh of [beams, decks, ties]) {
@@ -375,7 +390,8 @@ export class WarehouseScene {
   }
 
   // ป้ายรหัสคอลัมน์ (เช่น A-01) บนหัวแร็คด้านหน้า: ตัวอักษรทั้งโซนวาดลงภาพเดียว (atlas) ใช้ mesh เดียวต่อโซน
-  buildSigns(zone, bays, top) {
+  buildSigns(zone, top) {
+    const bays = columnOffsets(zone)
     const rows = Math.ceil(bays.length / SIGN.perRow)
     const canvas = document.createElement('canvas')
     canvas.width = SIGN.px * SIGN.perRow
@@ -393,7 +409,7 @@ export class WarehouseScene {
     const q = new THREE.Quaternion()
     const s = new THREE.Vector3()
     const plates = new THREE.InstancedMesh(this.box, this.materials.plate, bays.length)
-    const cy = top + SIGN.h / 2 - 0.06
+    const cy = top + SIGN.h / 2 - 0.08
     const z = BAY.depth - UPRIGHT / 2 + 0.03
 
     bays.forEach((bay, i) => {
@@ -575,7 +591,7 @@ export class WarehouseScene {
     else {
       const text = this.describe(key)
       this.hoverLabel.element.textContent = text ? `${key} · ${text}` : key
-      this.hoverLabel.position.set(found.center.x, found.center.y + 0.4, found.center.z)
+      this.hoverLabel.position.set(found.center.x, found.center.y + BAY.levelHeight * 0.55, found.center.z)
       this.hoverLabel.visible = true
     }
     this.requestRender()

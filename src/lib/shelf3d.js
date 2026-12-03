@@ -1,14 +1,18 @@
 // เรขาคณิตของโกดัง 3D (หน่วยเมตร) — ฟังก์ชันล้วน ไม่พึ่ง three.js จึงทดสอบได้
-// แต่ละโซน = แร็คหนึ่งแถว ยาวตามแกน x ของโซนเอง (คอลัมน์ 1 อยู่ซ้าย) ด้านหน้าหันไปทาง +z ชั้น 1 อยู่ล่างสุด
+// แต่ละโซน = แร็คหนึ่งแถว ยาวตามแกน x ของโซนเอง (คอลัมน์ 1 อยู่ซ้าย) ด้านหน้าหันไปทาง +z ชั้น 1 อยู่ล่างสุด (วางบนพื้น)
 // ตำแหน่งบนพื้น (floor_x, floor_y) = มุมซ้ายหลังของโซน หมุนได้ทีละ 90° รอบมุมนั้น
+// ขนาดอ้างอิงจากแบบ Selective Pallet Rack (shelf-stock/Dwg.2.pdf): ช่องแร็คกว้าง 2,700 มม. วาง 2 พาเลท
+// เสาตั้ง 90 มม. ลึก 1,000 มม. ชั้นละ 2,000 มม. ชั้น 1 วางบนพื้น เสาสูงเลยคานบนสุด 1,000 มม. ทางเดิน 3,300 มม.
+// คอลัมน์ในผัง = ตำแหน่งพาเลทหนึ่งตำแหน่ง ปุ่ม "เว้น" ในผัง 2D = ตำแหน่งเสาตั้งระหว่างช่องแร็ค
 
 export const BAY = {
-  width: 1.0, // ความกว้างช่อง (ต่อคอลัมน์ = ระยะระหว่างเสาตั้งสองต้น)
-  depth: 0.9, // ความลึกแร็ค (เสาหน้าถึงเสาหลัง)
-  levelHeight: 0.55, // ความสูงต่อชั้น (คานถึงคาน)
-  baseHeight: 0.12, // คานชั้นล่างสุดยกจากพื้น
-  gap: 0.8, // ช่องเว้นระหว่างแร็ค (ปุ่ม เว้น/ติด ในผัง 2D)
-  aisle: 2.6, // ทางเดินระหว่างแถวเมื่อจัดอัตโนมัติ
+  width: 1.35, // ความกว้างต่อคอลัมน์ (ตำแหน่งพาเลท) = 2,700 / 2
+  depth: 1.0, // ความลึกแร็ค (เสาหน้าถึงเสาหลัง)
+  levelHeight: 2.0, // ความสูงต่อชั้น (คานถึงคาน)
+  baseHeight: 0, // ชั้น 1 วางบนพื้น
+  gap: 0.09, // เสาตั้งระหว่างช่องแร็ค (ปุ่ม เว้น/ติด ในผัง 2D)
+  topExtra: 1.0, // เสาตั้งสูงเลยคานบนสุด
+  aisle: 3.3, // ทางเดินระหว่างแถวเมื่อจัดอัตโนมัติ
 }
 
 export const ROTATIONS = [0, 90, 180, 270]
@@ -19,37 +23,59 @@ export function zoneLength(zone) {
   return zone.cols * BAY.width + gaps * BAY.gap
 }
 
+// ความสูงของพื้นที่วางของ (ถึงหลังพาเลทชั้นบนสุด)
 export const zoneHeight = (zone) => BAY.baseHeight + zone.levels * BAY.levelHeight
 
-// ช่วงของแต่ละคอลัมน์ตามแกน x ของโซน [{ col, start, end }] (ใช้วางคาน แผ่นชั้น และป้ายรหัส)
-export function bayOffsets(zone) {
+// ความสูงเสาตั้ง = คานบนสุด (ใต้ชั้นบนสุด) + ส่วนเลยขึ้นไป
+export const uprightHeight = (zone) => BAY.baseHeight + Math.max(0, zone.levels - 1) * BAY.levelHeight + BAY.topExtra
+
+// ช่วงของแต่ละคอลัมน์ตามแกน x ของโซน [{ col, start, end }]
+export function columnOffsets(zone) {
   const gaps = new Set(zone.gapAfter ?? [])
-  const bays = []
+  const columns = []
   let x = 0
   for (let col = 1; col <= zone.cols; col += 1) {
-    bays.push({ col, start: x, end: x + BAY.width })
+    columns.push({ col, start: x, end: x + BAY.width })
     x += BAY.width
     if (gaps.has(col) && col < zone.cols) x += BAY.gap
+  }
+  return columns
+}
+
+// ช่องแร็ค (bay) = กลุ่มคอลัมน์ที่อยู่ระหว่างเสาตั้งสองต้น [{ start, end, cols: [1, 2] }]
+export function rackBays(zone) {
+  const gaps = new Set(zone.gapAfter ?? [])
+  const bays = []
+  let current = null
+  for (const column of columnOffsets(zone)) {
+    if (!current) {
+      current = { start: column.start, end: column.end, cols: [] }
+      bays.push(current)
+    }
+    current.end = column.end
+    current.cols.push(column.col)
+    if (gaps.has(column.col)) current = null
   }
   return bays
 }
 
 // จุดกึ่งกลางช่องในพิกัดของโซน
 export function cellLocalCenter(zone, col, level) {
-  const bay = bayOffsets(zone)[col - 1] ?? { start: (col - 1) * BAY.width }
+  const column = columnOffsets(zone)[col - 1] ?? { start: (col - 1) * BAY.width }
   return {
-    x: bay.start + BAY.width / 2,
+    x: column.start + BAY.width / 2,
     y: BAY.baseHeight + (level - 1) * BAY.levelHeight + BAY.levelHeight / 2,
     z: BAY.depth / 2,
   }
 }
 
-// ตำแหน่งโครงเสาตั้ง (เสาหน้า+หลัง+ค้ำทแยง) ทุกรอยต่อคอลัมน์ แร็คที่ติดกันใช้เสาร่วมกัน แร็คที่เว้นช่องมีเสาของตัวเอง
+// กึ่งกลางเสาตั้ง: หัวท้ายของทุกช่องแร็ค ช่องที่ติดกันใช้เสาร่วมกัน (เสาอยู่ในช่องเว้นพอดี)
 export function postOffsets(zone) {
   const xs = []
-  for (const bay of bayOffsets(zone)) {
-    if (!xs.length || Math.abs(xs[xs.length - 1] - bay.start) > 1e-9) xs.push(bay.start)
-    xs.push(bay.end)
+  for (const bay of rackBays(zone)) {
+    const left = bay.start - BAY.gap / 2
+    if (!xs.length || Math.abs(xs[xs.length - 1] - left) > 1e-9) xs.push(left)
+    xs.push(bay.end + BAY.gap / 2)
   }
   return xs
 }

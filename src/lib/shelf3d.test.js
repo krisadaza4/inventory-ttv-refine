@@ -7,8 +7,10 @@ import {
   frontDirection,
   moveZone,
   overlappingZones,
-  bayOffsets,
+  columnOffsets,
   postOffsets,
+  rackBays,
+  uprightHeight,
   rotatePoint,
   warehouseBounds,
   zoneFootprint,
@@ -27,21 +29,27 @@ describe('ขนาดแร็ค', () => {
 
   it('กึ่งกลางช่องเลื่อนตามช่องเว้น ชั้น 1 อยู่ล่าง', () => {
     const z = zone('A')
-    expect(cellLocalCenter(z, 1, 1).x).toBeCloseTo(0.5)
-    expect(cellLocalCenter(z, 3, 1).x).toBeCloseTo(2 * BAY.width + BAY.gap + 0.5)
+    expect(cellLocalCenter(z, 1, 1).x).toBeCloseTo(BAY.width / 2)
+    expect(cellLocalCenter(z, 3, 1).x).toBeCloseTo(2.5 * BAY.width + BAY.gap)
     expect(cellLocalCenter(z, 1, 2).y - cellLocalCenter(z, 1, 1).y).toBeCloseTo(BAY.levelHeight)
   })
 
-  it('เสาตั้งอยู่ทุกรอยต่อคอลัมน์ แร็คที่เว้นช่องมีเสาของตัวเอง', () => {
-    const round = (x) => Math.round(x * 10) / 10
-    expect(postOffsets(zone('A')).map(round)).toEqual([0, 1, 2, 2.8, 3.8, 4.8])
-    expect(postOffsets(zone('A', { gapAfter: [] })).map(round)).toEqual([0, 1, 2, 3, 4])
-    expect(bayOffsets(zone('A')).map((b) => [b.col, round(b.start), round(b.end)])).toEqual([
-      [1, 0, 1],
-      [2, 1, 2],
-      [3, 2.8, 3.8],
-      [4, 3.8, 4.8],
+  it('ช่องเว้นในผัง = เสาตั้ง: คอลัมน์ที่ติดกันอยู่ในช่องแร็คเดียวกัน', () => {
+    const round = (x) => Math.round(x * 1000) / 1000
+    const w = BAY.width
+    const g = BAY.gap
+    expect(rackBays(zone('A')).map((b) => b.cols)).toEqual([
+      [1, 2],
+      [3, 4],
     ])
+    expect(columnOffsets(zone('A')).map((c) => round(c.start))).toEqual([0, round(w), round(2 * w + g), round(3 * w + g)])
+    expect(postOffsets(zone('A')).map(round)).toEqual([round(-g / 2), round(2 * w + g / 2), round(4 * w + g + g / 2)])
+    expect(postOffsets(zone('A', { gapAfter: [] }))).toHaveLength(2)
+  })
+
+  it('ชั้น 1 วางบนพื้น เสาสูงเลยคานบนสุดตามแบบ', () => {
+    expect(cellLocalCenter(zone('A'), 1, 1).y).toBeCloseTo(BAY.baseHeight + BAY.levelHeight / 2)
+    expect(uprightHeight({ levels: 6 })).toBeCloseTo(BAY.baseHeight + 5 * BAY.levelHeight + BAY.topExtra)
   })
 })
 
@@ -66,7 +74,7 @@ describe('แปลนโกดัง', () => {
     const z = zone('A', { floorX: 2, floorY: 3, rotationDeg: 180 })
     const plan = floorPlan([z])
     const c = cellWorldCenter(z, plan.get('A'), 1, 1)
-    expect(c.x).toBeCloseTo(2 - 0.5)
+    expect(c.x).toBeCloseTo(2 - BAY.width / 2)
     expect(c.z).toBeCloseTo(3 - BAY.depth / 2)
   })
 
