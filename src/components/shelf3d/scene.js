@@ -1,0 +1,488 @@
+// ฉากโกดัง 3D (three.js ล้วน) — สร้าง/อัปเดต/ทำลาย ทั้งหมดอยู่ในคลาสนี้ React แค่ส่งข้อมูลเข้ามา
+// เรนเดอร์เฉพาะเมื่อมีอะไรเปลี่ยน (หมุนกล้อง, ข้อมูลใหม่, กล้องกำลังบิน) ไม่วนลูปตลอดเวลา จึงไม่กินแบตมือถือ
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
+import { formatCellCode } from '../../lib/shelf.js'
+import { BAY, cellLocalCenter, cellWorldCenter, frontDirection, postOffsets, rackSpans, warehouseBounds, zoneHeight } from '../../lib/shelf3d.js'
+
+const THEME = {
+  light: { background: '#eef3f0', floor: '#e1e8e4', grid: '#c6d1cb', frame: '#64748b', board: '#94a3b8', dim: '#dde4e0', zone: '#059669' },
+  dark: { background: '#0e1513', floor: '#151e1b', grid: '#26312d', frame: '#7c8aa3', board: '#475569', dim: '#1c2622', zone: '#10b981' },
+}
+
+const CELL_FILL = { w: 0.82, h: 0.72, d: 0.8 }
+const EMPTY_HEIGHT = 0.03
+const BOARD = 0.03
+const POST = 0.06
+const CLICK_SLOP = 6 // px: เลื่อนเมาส์เกินนี้ถือว่าหมุนกล้อง ไม่ใช่คลิก
+const FLY_MS = 550
+
+export function webglAvailable() {
+  try {
+    const canvas = document.createElement('canvas')
+    return Boolean(window.WebGLRenderingContext && (canvas.getContext('webgl2') || canvas.getContext('webgl')))
+  } catch {
+    return false
+  }
+}
+
+const unitBox = () => new THREE.BoxGeometry(1, 1, 1)
+const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
+
+function label(className, text) {
+  const div = document.createElement('div')
+  div.className = className
+  div.textContent = text
+  return new CSS2DObject(div)
+}
+
+export class WarehouseScene {
+  constructor(container, { onPick, dark = false } = {}) {
+    this.container = container
+    this.onPick = onPick
+    this.theme = dark ? THEME.dark : THEME.light
+    this.zoneGroups = new Map()
+    this.cellMeshes = []
+    this.disposables = []
+    this.frame = 0
+    this.flight = null
+    this.hovered = null
+    this.describe = () => ''
+    this.fitted = false
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' })
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.domElement.className = 'shelf3d-canvas'
+    container.appendChild(renderer.domElement)
+    this.renderer = renderer
+
+    const labels = new CSS2DRenderer()
+    labels.domElement.className = 'shelf3d-labels'
+    container.appendChild(labels.domElement)
+    this.labels = labels
+
+    this.scene = new THREE.Scene()
+    this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500)
+    this.camera.position.set(-8, 10, 14)
+
+    this.scene.add(new THREE.HemisphereLight('#ffffff', '#8090a0', 1.6))
+    const sun = new THREE.DirectionalLight('#ffffff', 1.4)
+    sun.position.set(-10, 20, 12)
+    this.scene.add(sun)
+
+    this.world = new THREE.Group()
+    this.scene.add(this.world)
+
+    this.materials = {
+      frame: new THREE.MeshStandardMaterial({ color: this.theme.frame, metalness: 0.3, roughness: 0.6 }),
+      board: new THREE.MeshStandardMaterial({ color: this.theme.board, roughness: 0.8 }),
+      cell: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.65 }),
+      floor: new THREE.MeshStandardMaterial({ color: this.theme.floor, roughness: 1 }),
+      zone: new THREE.MeshBasicMaterial({ color: this.theme.zone, transparent: true, opacity: 0.18, depthWrite: false }),
+      select: new THREE.LineBasicMaterial({ color: '#f97316' }),
+    }
+    this.disposables.push(...Object.values(this.materials))
+    this.box = unitBox()
+    this.disposables.push(this.box)
+
+    this.selection = new THREE.LineSegments(new THREE.EdgesGeometry(this.box), this.materials.select)
+    this.disposables.push(this.selection.geometry)
+    this.selection.visible = false
+    this.selectionLabel = label('shelf3d-label sel', '')
+    this.selection.add(this.selectionLabel)
+    this.scene.add(this.selection)
+
+    this.hoverLabel = label('shelf3d-label hover', '')
+    this.hoverLabel.visible = false
+    this.scene.add(this.hoverLabel)
+
+    this.controls = new OrbitControls(this.camera, labels.domElement)
+    this.controls.maxPolarAngle = Math.PI * 0.49
+    this.controls.minDistance = 1.5
+    this.controls.maxDistance = 160
+    this.controls.addEventListener('change', () => this.requestRender())
+    this.controls.addEventListener('start', () => {
+      this.flight = null
+    })
+
+    this.raycaster = new THREE.Raycaster()
+    this.pointer = new THREE.Vector2()
+    this.down = null
+    this.onPointerDown = (e) => {
+      this.down = { x: e.clientX, y: e.clientY }
+    }
+    this.onPointerUp = (e) => {
+      if (!this.down) return
+      const moved = Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y)
+      this.down = null
+      if (moved <= CLICK_SLOP) this.onPick?.(this.pick(e))
+    }
+    this.onPointerMove = (e) => {
+      if (e.pointerType !== 'mouse' || this.down) return
+      this.hoverEvent = e
+      if (!this.hoverQueued) {
+        this.hoverQueued = true
+        requestAnimationFrame(() => {
+          this.hoverQueued = false
+          this.updateHover(this.hoverEvent)
+        })
+      }
+    }
+    this.onPointerLeave = () => this.updateHover(null)
+    const el = labels.domElement
+    el.addEventListener('pointerdown', this.onPointerDown)
+    el.addEventListener('pointerup', this.onPointerUp)
+    el.addEventListener('pointermove', this.onPointerMove)
+    el.addEventListener('pointerleave', this.onPointerLeave)
+
+    this.buildFloor()
+    this.resizeObserver = new ResizeObserver(() => this.resize())
+    this.resizeObserver.observe(container)
+    this.resize()
+  }
+
+  setTheme(dark) {
+    this.theme = dark ? THEME.dark : THEME.light
+    this.scene.background = new THREE.Color(this.theme.background)
+    this.materials.frame.color.set(this.theme.frame)
+    this.materials.board.color.set(this.theme.board)
+    this.materials.floor.color.set(this.theme.floor)
+    this.materials.zone.color.set(this.theme.zone)
+    if (this.grid) {
+      this.grid.material.color.set(this.theme.grid)
+    }
+    if (this.lastColors) this.applyColors(this.lastColors, this.lastDimmed)
+    this.requestRender()
+  }
+
+  buildFloor() {
+    this.scene.background = new THREE.Color(this.theme.background)
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.materials.floor)
+    floor.rotation.x = -Math.PI / 2
+    floor.position.y = -0.002
+    this.disposables.push(floor.geometry)
+    this.scene.add(floor)
+    this.floor = floor
+  }
+
+  // วางพื้นและเส้นตาราง 1 เมตรให้ครอบโกดัง
+  fitFloor(bounds) {
+    const pad = 4
+    const width = Math.ceil(bounds.maxX - bounds.minX + pad * 2)
+    const depth = Math.ceil(bounds.maxZ - bounds.minZ + pad * 2)
+    const size = Math.max(width, depth)
+    const cx = (bounds.minX + bounds.maxX) / 2
+    const cz = (bounds.minZ + bounds.maxZ) / 2
+    this.floor.scale.set(width, depth, 1)
+    this.floor.position.set(cx, -0.002, cz)
+    if (this.grid) {
+      this.scene.remove(this.grid)
+      this.grid.geometry.dispose()
+      this.grid.material.dispose()
+    }
+    this.grid = new THREE.GridHelper(size, size, this.theme.grid, this.theme.grid)
+    this.grid.position.set(Math.round(cx), 0, Math.round(cz))
+    this.scene.add(this.grid)
+  }
+
+  clearZones() {
+    for (const group of this.zoneGroups.values()) {
+      group.traverse((obj) => {
+        if (obj.isInstancedMesh) obj.dispose()
+        if (obj.userData?.disposeGeometry) obj.geometry.dispose()
+        if (obj.isCSS2DObject) obj.element.remove()
+      })
+      this.world.remove(group)
+    }
+    this.zoneGroups.clear()
+    this.cellMeshes = []
+  }
+
+  // โครงแร็ค + ช่องของทุกโซน (สร้างใหม่เมื่อโครงผังหรือตำแหน่งเปลี่ยน)
+  setLayout({ zones, plan, cells }) {
+    this.clearZones()
+    this.zones = zones
+    this.plan = plan
+    this.zoneMap = new Map(zones.map((z) => [z.code, z]))
+    const removed = new Set(cells.filter((c) => c.removed).map((c) => formatCellCode(c.zoneCode, c.col, c.level)))
+    const matrix = new THREE.Matrix4()
+    const position = new THREE.Vector3()
+    const scale = new THREE.Vector3()
+    const quaternion = new THREE.Quaternion()
+
+    for (const zone of zones) {
+      const placement = plan.get(zone.code)
+      const group = new THREE.Group()
+      group.position.set(placement.x, 0, placement.z)
+      group.rotation.y = (placement.rotation * Math.PI) / 180
+      const height = zoneHeight(zone)
+
+      const posts = postOffsets(zone)
+      const postMesh = new THREE.InstancedMesh(this.box, this.materials.frame, posts.length * 2)
+      let i = 0
+      for (const x of posts) {
+        for (const z of [POST / 2, BAY.depth - POST / 2]) {
+          matrix.compose(position.set(x, height / 2, z), quaternion, scale.set(POST, height, POST))
+          postMesh.setMatrixAt(i, matrix)
+          i += 1
+        }
+      }
+      group.add(postMesh)
+
+      const spans = rackSpans(zone)
+      const boardMesh = new THREE.InstancedMesh(this.box, this.materials.board, spans.length * (zone.levels + 1))
+      i = 0
+      for (const span of spans) {
+        for (let level = 0; level <= zone.levels; level += 1) {
+          const y = BAY.baseHeight + level * BAY.levelHeight - BOARD / 2
+          matrix.compose(position.set((span.start + span.end) / 2, y, BAY.depth / 2), quaternion, scale.set(span.end - span.start, BOARD, BAY.depth))
+          boardMesh.setMatrixAt(i, matrix)
+          i += 1
+        }
+      }
+      group.add(boardMesh)
+
+      const keys = []
+      for (let col = 1; col <= zone.cols; col += 1) {
+        for (let level = 1; level <= zone.levels; level += 1) {
+          const key = formatCellCode(zone.code, col, level)
+          if (!removed.has(key)) keys.push({ key, col, level })
+        }
+      }
+      const cellMesh = new THREE.InstancedMesh(this.box, this.materials.cell, Math.max(1, keys.length))
+      cellMesh.count = keys.length
+      cellMesh.userData = { keys: keys.map((k) => k.key), slots: keys, zone }
+      cellMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+      group.add(cellMesh)
+      this.cellMeshes.push(cellMesh)
+
+      const zoneLabel = label('shelf3d-label zone', zone.name ? `โซน ${zone.code} · ${zone.name}` : `โซน ${zone.code}`)
+      zoneLabel.position.set(placement.length / 2, height + 0.45, BAY.depth / 2)
+      group.add(zoneLabel)
+
+      const pad = new THREE.Mesh(new THREE.PlaneGeometry(placement.length + 0.6, BAY.depth + 0.6), this.materials.zone)
+      pad.geometry.translate(placement.length / 2, -(BAY.depth / 2), 0)
+      pad.rotation.x = -Math.PI / 2
+      pad.position.y = 0.004
+      pad.visible = false
+      pad.userData.disposeGeometry = true
+      group.add(pad)
+      group.userData = { pad, cellMesh }
+
+      this.world.add(group)
+      this.zoneGroups.set(zone.code, group)
+    }
+
+    const bounds = warehouseBounds(zones, plan)
+    this.bounds = bounds
+    this.fitFloor(bounds)
+    if (!this.fitted) {
+      this.fitted = true
+      this.view('iso', { animate: false })
+    }
+    if (this.lastColors) this.applyColors(this.lastColors, this.lastDimmed)
+    this.setSelected(this.selectedKey, { fly: false })
+    this.highlightZone(this.highlightedZone)
+    this.requestRender()
+  }
+
+  // colors: Map key → { color, filled } (จาก cellColors) dimmed: Set ของช่องที่ไม่ตรงคำค้น
+  applyColors(colors, dimmed = null) {
+    this.lastColors = colors
+    this.lastDimmed = dimmed
+    const matrix = new THREE.Matrix4()
+    const position = new THREE.Vector3()
+    const scale = new THREE.Vector3()
+    const quaternion = new THREE.Quaternion()
+    const color = new THREE.Color()
+    const dim = new THREE.Color(this.theme.dim)
+    for (const mesh of this.cellMeshes) {
+      const { slots, zone } = mesh.userData
+      slots.forEach((slot, i) => {
+        const info = colors.get(slot.key)
+        const base = BAY.baseHeight + (slot.level - 1) * BAY.levelHeight
+        const x = cellLocalCenter(zone, slot.col, slot.level).x
+        if (info?.filled) {
+          const h = BAY.levelHeight * CELL_FILL.h
+          matrix.compose(position.set(x, base + h / 2 + 0.005, BAY.depth / 2), quaternion, scale.set(BAY.width * CELL_FILL.w, h, BAY.depth * CELL_FILL.d))
+        } else {
+          matrix.compose(
+            position.set(x, base + EMPTY_HEIGHT / 2 + 0.002, BAY.depth / 2),
+            quaternion,
+            scale.set(BAY.width * CELL_FILL.w, EMPTY_HEIGHT, BAY.depth * CELL_FILL.d),
+          )
+        }
+        mesh.setMatrixAt(i, matrix)
+        color.setStyle(info?.color ?? '#9ca3af')
+        if (dimmed?.has(slot.key)) color.lerp(dim, 0.8)
+        mesh.setColorAt(i, color)
+      })
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      mesh.computeBoundingSphere()
+      mesh.computeBoundingBox()
+    }
+    this.requestRender()
+  }
+
+  setDescribe(describe) {
+    this.describe = describe
+  }
+
+  cellCenter(key) {
+    const [code, col, level] = key.split('-')
+    const zone = this.zoneMap?.get(code)
+    const placement = this.plan?.get(code)
+    if (!zone || !placement || Number(col) > zone.cols || Number(level) > zone.levels) return null
+    return { zone, placement, center: cellWorldCenter(zone, placement, Number(col), Number(level)) }
+  }
+
+  setSelected(key, { fly = true } = {}) {
+    this.selectedKey = key
+    const found = key ? this.cellCenter(key) : null
+    if (!found) {
+      this.selection.visible = false
+      this.requestRender()
+      return
+    }
+    const { placement, center } = found
+    const turned = placement.rotation % 180 !== 0
+    const w = BAY.width * 0.94
+    const d = BAY.depth * 0.96
+    this.selection.scale.set(turned ? d : w, BAY.levelHeight * 0.94, turned ? w : d)
+    this.selection.position.set(center.x, center.y, center.z)
+    this.selection.visible = true
+    this.selectionLabel.element.textContent = key
+    this.selectionLabel.position.set(0, 0.62, 0)
+    if (fly) this.focusCell(key)
+    this.requestRender()
+  }
+
+  highlightZone(code) {
+    this.highlightedZone = code
+    for (const [zoneCode, group] of this.zoneGroups) group.userData.pad.visible = zoneCode === code
+    this.requestRender()
+  }
+
+  // กล้องหน้าช่อง: ยืนกลางทางเดิน (ห่าง 2.5 เมตร ไม่ชนแร็คแถวถัดไป) สูงกว่าช่องเล็กน้อย
+  focusCell(key) {
+    const found = this.cellCenter(key)
+    if (!found) return
+    const { center, placement } = found
+    const front = frontDirection(placement.rotation)
+    const target = new THREE.Vector3(center.x, center.y, center.z)
+    const position = new THREE.Vector3(center.x + front.x * 2.5 - front.z * 0.5, center.y + 0.8, center.z + front.z * 2.5 + front.x * 0.5)
+    this.flyTo(position, target)
+  }
+
+  view(preset, { animate = true } = {}) {
+    const b = this.bounds ?? warehouseBounds([], new Map())
+    const cx = (b.minX + b.maxX) / 2
+    const cz = (b.minZ + b.maxZ) / 2
+    // จอแนวตั้ง (มือถือ) ถอยกล้องออกตามสัดส่วนจอ ให้เห็นทั้งโกดัง
+    const size = Math.max(b.maxX - b.minX, b.maxZ - b.minZ, 6) * Math.max(1, 1.1 / this.camera.aspect)
+    const target = new THREE.Vector3(cx, preset === 'top' ? 0 : b.maxY * 0.3, cz)
+    const position =
+      preset === 'top' ? new THREE.Vector3(cx, size * 1.35 + 4, cz + 0.01) : new THREE.Vector3(cx - size * 0.35, size * 0.62 + 3, cz + size * 0.85 + 3)
+    if (animate) this.flyTo(position, target)
+    else {
+      this.camera.position.copy(position)
+      this.controls.target.copy(target)
+      this.controls.update()
+      this.requestRender()
+    }
+  }
+
+  flyTo(position, target) {
+    this.flight = {
+      start: performance.now(),
+      fromPos: this.camera.position.clone(),
+      fromTarget: this.controls.target.clone(),
+      toPos: position,
+      toTarget: target,
+    }
+    this.requestRender()
+  }
+
+  pick(event) {
+    const rect = this.labels.domElement.getBoundingClientRect()
+    this.pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
+    this.raycaster.setFromCamera(this.pointer, this.camera)
+    const hit = this.raycaster.intersectObjects(this.cellMeshes, false)[0]
+    if (!hit || hit.instanceId === undefined) return null
+    return hit.object.userData.keys[hit.instanceId] ?? null
+  }
+
+  updateHover(event) {
+    const key = event ? this.pick(event) : null
+    this.labels.domElement.style.cursor = key ? 'pointer' : ''
+    if (key === this.hovered) return
+    this.hovered = key
+    const found = key ? this.cellCenter(key) : null
+    if (!found) this.hoverLabel.visible = false
+    else {
+      const text = this.describe(key)
+      this.hoverLabel.element.textContent = text ? `${key} · ${text}` : key
+      this.hoverLabel.position.set(found.center.x, found.center.y + 0.4, found.center.z)
+      this.hoverLabel.visible = true
+    }
+    this.requestRender()
+  }
+
+  resize() {
+    const { clientWidth: w, clientHeight: h } = this.container
+    if (!w || !h) return
+    this.renderer.setSize(w, h)
+    this.labels.setSize(w, h)
+    this.camera.aspect = w / h
+    this.camera.updateProjectionMatrix()
+    this.requestRender()
+  }
+
+  requestRender() {
+    if (this.frame || this.disposed) return
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0
+      this.render()
+    })
+  }
+
+  render() {
+    if (this.flight) {
+      const t = Math.min(1, (performance.now() - this.flight.start) / FLY_MS)
+      const k = easeInOut(t)
+      this.camera.position.lerpVectors(this.flight.fromPos, this.flight.toPos, k)
+      this.controls.target.lerpVectors(this.flight.fromTarget, this.flight.toTarget, k)
+      this.controls.update()
+      if (t >= 1) this.flight = null
+      else this.requestRender()
+    }
+    this.renderer.render(this.scene, this.camera)
+    this.labels.render(this.scene, this.camera)
+  }
+
+  dispose() {
+    this.disposed = true
+    if (this.frame) cancelAnimationFrame(this.frame)
+    this.resizeObserver.disconnect()
+    const el = this.labels.domElement
+    el.removeEventListener('pointerdown', this.onPointerDown)
+    el.removeEventListener('pointerup', this.onPointerUp)
+    el.removeEventListener('pointermove', this.onPointerMove)
+    el.removeEventListener('pointerleave', this.onPointerLeave)
+    this.controls.dispose()
+    this.clearZones()
+    this.scene.traverse((obj) => {
+      if (obj.isCSS2DObject) obj.element.remove()
+    })
+    if (this.grid) {
+      this.grid.geometry.dispose()
+      this.grid.material.dispose()
+    }
+    for (const item of this.disposables) item.dispose()
+    this.renderer.dispose()
+    this.renderer.domElement.remove()
+    el.remove()
+  }
+}

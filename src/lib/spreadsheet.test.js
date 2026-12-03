@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   shelfSheet,
+  shelfAnalyticsSheets,
   backupSheets,
   exportFileName,
   issueSummarySheet,
@@ -233,5 +234,30 @@ describe('shelfSheet', () => {
     const sheet = shelfSheet(rows, (p) => `${p.zoneCode}-${String(p.col).padStart(2, '0')}-${p.level}`)
     expect(sheet).toHaveLength(2)
     expect(sheet[1].map((c) => c.value)).toEqual(['GP001', 'GP001', 'ชิ้น', 288, 144, -144, 2, 'A-01-6 (144), A-02-6'])
+  })
+})
+
+describe('shelfAnalyticsSheets', () => {
+  it('สามแผ่น: เบิกบ่อย คำแนะนำ การใช้ช่อง', () => {
+    const codeOf = (p) => `${p.zoneCode}-${String(p.col).padStart(2, '0')}-${p.level}`
+    const gp = { sku: 'GP-001', name: 'เตา', onHand: 10 }
+    const gl = { sku: 'GL-1', name: 'GL', onHand: 3 }
+    const sheets = shelfAnalyticsSheets(
+      {
+        period: 90,
+        movers: [{ product: gp, picks: 12, qty: 40, placements: [{ zoneCode: 'A', col: 1, level: 6 }] }],
+        advice: {
+          moveDown: [{ product: gp, picks: 12, from: { zoneCode: 'A', col: 1, level: 6 }, target: { zoneCode: 'A', col: 1, level: 3 }, swapWith: null }],
+          idleGolden: [{ product: gl, placement: { zoneCode: 'A', col: 2, level: 3 } }],
+        },
+        usage: [{ zone: { code: 'A', name: '' }, used: 3, total: 72, ratio: 3 / 72 }],
+      },
+      codeOf,
+    )
+    expect(sheets.map((s) => s.sheet)).toEqual(['เบิกบ่อย', 'คำแนะนำจัดวาง', 'การใช้ช่อง'])
+    expect(values(sheets[0].data[1])).toEqual([1, 'GP-001', 'เตา', 12, 40, 10, 'A-01-6'])
+    expect(values(sheets[1].data[1]).slice(-2)).toEqual(['A-01-6', 'ช่องว่าง A-01-3'])
+    expect(values(sheets[1].data[2])[0]).toBe('ไม่มีการเบิกแต่อยู่ชั้นหยิบง่าย')
+    expect(values(sheets[2].data[1])).toEqual(['A', '', 3, 72, 4.2])
   })
 })

@@ -3624,3 +3624,160 @@ button.shelf-code:hover {
     columns: 1;
   }
 }
+
+/* ===== ผังชั้นวาง: มุมมอง 3D และวิเคราะห์ (v1.25.0) ===== */
+.shelf3d-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.shelf3d-toolbar {
+  padding: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shelf3d {
+  position: relative;
+  height: min(68vh, 640px);
+  min-height: 320px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  touch-action: none;
+}
+
+.shelf3d-canvas {
+  display: block;
+}
+
+.shelf3d-labels {
+  position: absolute;
+  inset: 0;
+}
+
+.shelf3d-label {
+  pointer-events: none;
+  font: 600 12px/1.3 var(--sans);
+  padding: 2px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  background: var(--surface);
+  color: var(--text-h);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+.shelf3d-label.zone {
+  font-size: 13px;
+}
+
+.shelf3d-label.sel {
+  background: var(--shelf-hl);
+  border-color: var(--shelf-hl);
+  color: #fff;
+}
+
+.shelf3d-label.hover {
+  font-weight: 500;
+  opacity: 0.95;
+}
+
+.shelf3d-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+}
+
+.shelf3d-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.shelf3d-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+button.shelf-code.golden {
+  border-color: var(--ok-border);
+  background: var(--ok-bg);
+}
+
+.shelf-analytics {
+  padding: 10px 14px 0;
+}
+
+.shelf-analytics .toolbar {
+  padding: 0 0 6px;
+  flex-wrap: wrap;
+}
+
+.shelf-analytics-section {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.shelf-analytics-section h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  color: var(--text-h);
+}
+
+.shelf-analytics-section h4 {
+  margin: 10px 0 6px;
+  font-size: 13px;
+  color: var(--text-h);
+}
+
+.shelf-usage {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-width: 560px;
+}
+
+.shelf-usage li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.shelf-bar {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.shelf-bar span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+
+.shelf-advice {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+@media (max-width: 700px) {
+  .shelf3d {
+    height: 58vh;
+  }
+}

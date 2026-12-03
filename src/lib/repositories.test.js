@@ -91,6 +91,7 @@ describe('createRepository', () => {
       'listPlacements',
       'listProducts',
       'listShelfLayout',
+      'movementStats',
       'recordMovement',
       'recordMovements',
       'recordOnlineIssue',
@@ -828,7 +829,7 @@ describe('ผังชั้นวาง', () => {
     })
     const { zones, cells, error } = await createRepository(client).listShelfLayout()
     expect(error).toBeNull()
-    expect(zones[0]).toEqual({ code: 'A', name: '', cols: 12, levels: 6, gapAfter: [2, 4], sortOrder: 1 })
+    expect(zones[0]).toEqual({ code: 'A', name: '', cols: 12, levels: 6, gapAfter: [2, 4], sortOrder: 1, floorX: null, floorY: null, rotationDeg: 0 })
     expect(cells[0]).toEqual({ zoneCode: 'A', col: 1, level: 6, label: 'หน้า', color: '200', removed: false })
     expect(client.calls.filter(([m]) => m === 'from').map(([, t]) => t)).toEqual(['rack_zones', 'rack_cells'])
   })
@@ -881,6 +882,24 @@ describe('ผังชั้นวาง', () => {
     expect(updated.calls[1][1]).not.toHaveProperty('cols')
   })
 
+  it('saveZone: บันทึกตำแหน่งบนพื้นเมื่อส่งมาเท่านั้น', async () => {
+    const client = fakeClient({ data: [{ code: 'A' }], error: null })
+    const repo = createRepository(client)
+    await repo.saveZone({ code: 'A', name: '', gapAfter: [], sortOrder: 1, floorX: 1.5, floorY: 0, rotationDeg: 90 })
+    await repo.saveZone({ code: 'A', name: '', gapAfter: [], sortOrder: 1 })
+    const updates = client.calls.filter(([m]) => m === 'update').map(([, row]) => row)
+    expect(updates[0]).toMatchObject({ floor_x: 1.5, floor_y: 0, rotation_deg: 90 })
+    expect(updates[1]).not.toHaveProperty('floor_x')
+  })
+
+  it('movementStats: สถิติการเบิกผ่าน rpc', async () => {
+    const client = fakeClient({ data: [{ product_id: 'p1', picks: '12', qty: '30.5', last_date: '2026-12-01' }], error: null })
+    const { stats, error } = await createRepository(client).movementStats('2026-09-04')
+    expect(error).toBeNull()
+    expect(stats).toEqual([{ productId: 'p1', picks: 12, qty: 30.5, lastDate: '2026-12-01' }])
+    expect(client.calls).toEqual([['rpc', 'shelf_movement_stats', { p_from: '2026-09-04' }]])
+  })
+
   it('resizeZone / deleteZone ผ่าน rpc', async () => {
     const client = fakeClient({ data: null, error: null })
     const repo = createRepository(client)
@@ -911,5 +930,10 @@ describe('ผังชั้นวาง', () => {
   it('ตารางยังไม่ได้สร้าง: แจ้งให้รัน migration', async () => {
     const client = fakeClient({ data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.rack_zones'" } })
     expect((await createRepository(client).listShelfLayout()).error).toBe(ERROR_MESSAGE.SHELF_NOT_INSTALLED)
+  })
+
+  it('ฟังก์ชันสถิติยังไม่ได้สร้าง: แจ้งให้รัน migration เฟส 2', async () => {
+    const client = fakeClient({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.shelf_movement_stats' } })
+    expect((await createRepository(client).movementStats('2026-09-04')).error).toBe(ERROR_MESSAGE.SHELF_STATS_NOT_INSTALLED)
   })
 })

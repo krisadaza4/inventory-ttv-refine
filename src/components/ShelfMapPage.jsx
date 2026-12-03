@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { toIsoDate } from '../lib/dateFormat.js'
 import { PAGE } from '../lib/menu.js'
 import { canEditShelf, canPlaceProducts } from '../lib/roles.js'
@@ -19,10 +19,12 @@ import {
   toggleGap,
   zoneUsage,
 } from '../lib/shelf.js'
+import { statsByProduct } from '../lib/shelfAnalytics.js'
 import { exportFileName, shelfSheet } from '../lib/spreadsheet.js'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import ExportButton from './ExportButton.jsx'
 import PageHead from './PageHead.jsx'
+import ShelfAnalytics from './ShelfAnalytics.jsx'
 import ShelfCellPanel from './ShelfCellPanel.jsx'
 import ShelfGrid from './ShelfGrid.jsx'
 import ShelfImportDialog from './ShelfImportDialog.jsx'
@@ -30,20 +32,22 @@ import ShelfSummary from './ShelfSummary.jsx'
 import ShelfZoneTools from './ShelfZoneTools.jsx'
 
 const SUMMARY = '__summary__'
+const VIEW = { MAP: 'map', THREE_D: '3d', ANALYTICS: 'analytics' }
+const VIEWS = [
+  { value: VIEW.MAP, label: 'ผัง 2D' },
+  { value: VIEW.THREE_D, label: '3D' },
+  { value: VIEW.ANALYTICS, label: 'วิเคราะห์' },
+]
+const DEFAULT_PERIOD = 90
+const DAY_MS = 24 * 60 * 60 * 1000
+
+// three.js โหลดเฉพาะเมื่อเปิดมุมมอง 3D
+const Warehouse3DView = lazy(() => import('./shelf3d/Warehouse3DView.jsx'))
 
 // หน้าผังชั้นวาง: ดูได้ทุกบทบาท วางสินค้าได้ตาม canPlaceProducts แก้โครงผังได้ตาม canEditShelf
 // placements โหลดที่ App (ใช้ร่วมกับบรรทัด "ที่เก็บ" ในตารางสินค้า) focus = { zoneCode, col, level, seq } จากการกดรหัสช่องที่หน้าอื่น
 // (หน้านี้สร้างใหม่ทุกครั้งที่เปิด จึงใช้ focus เป็นค่าเริ่มต้นได้เลย)
-export default function ShelfMapPage({
-  allProducts,
-  imageUrls,
-  role,
-  repository,
-  placements,
-  placementsError,
-  onPlacementsChanged,
-  focus,
-}) {
+export default function ShelfMapPage({ allProducts, imageUrls, role, repository, placements, placementsError, onPlacementsChanged, focus }) {
   const [layout, setLayout] = useState({ zones: [], cells: [] })
   const [layoutState, setLayoutState] = useState('loading')
   const [layoutError, setLayoutError] = useState(null)
@@ -57,9 +61,34 @@ export default function ShelfMapPage({
   const [actionError, setActionError] = useState(null)
   const [confirm, setConfirm] = useState(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [view, setView] = useState(VIEW.MAP)
+  const [period, setPeriod] = useState(DEFAULT_PERIOD)
+  // สถิติการเบิก: โหลดเมื่อเปิด 3D/วิเคราะห์ เก็บพร้อม key (ช่วงวัน) ถ้า key ไม่ตรงกับที่ต้องการ = กำลังโหลด
+  const [statsResult, setStatsResult] = useState({
+    key: null,
+    stats: [],
+    error: null,
+  })
 
   const canEdit = canEditShelf(role)
   const canPlace = canPlaceProducts(role)
+  const needStats = view !== VIEW.MAP
+  const statsKey = needStats ? String(period) : null
+
+  useEffect(() => {
+    if (!statsKey) return undefined
+    let active = true
+    const from = toIsoDate(new Date(Date.now() - Number(statsKey) * DAY_MS))
+    repository.movementStats(from).then(({ stats, error }) => {
+      if (active) setStatsResult({ key: statsKey, stats, error })
+    })
+    return () => {
+      active = false
+    }
+  }, [repository, statsKey])
+
+  const statsReady = statsKey !== null && statsResult.key === statsKey
+  const statsMap = useMemo(() => statsByProduct(statsResult.stats), [statsResult.stats])
 
   useEffect(() => {
     let active = true
@@ -139,15 +168,28 @@ export default function ShelfMapPage({
 
   // --- สินค้าในช่อง ---
   const addPlacement = async (product, qty, done) => {
-    const ok = await act(() => repository.addPlacement({ productId: product.id, zoneCode: zone.code, col: selected.col, level: selected.level, qty }), {
-      message: `วาง ${product.sku} ที่ ${selectedKey} แล้ว`,
-      placements: true,
-    })
+    const ok = await act(
+      () =>
+        repository.addPlacement({
+          productId: product.id,
+          zoneCode: zone.code,
+          col: selected.col,
+          level: selected.level,
+          qty,
+        }),
+      {
+        message: `วาง ${product.sku} ที่ ${selectedKey} แล้ว`,
+        placements: true,
+      },
+    )
     if (ok) done()
   }
 
   const saveQty = (placement, qty) =>
-    act(() => repository.updatePlacement({ ...placement, qty }), { message: `บันทึกจำนวนที่ ${cellKey(placement)} แล้ว`, placements: true })
+    act(() => repository.updatePlacement({ ...placement, qty }), {
+      message: `บันทึกจำนวนที่ ${cellKey(placement)} แล้ว`,
+      placements: true,
+    })
 
   const movePlacement = async (placement, targetText, done) => {
     const target = parseCellCode(targetText)
@@ -174,17 +216,34 @@ export default function ShelfMapPage({
       confirmLabel: 'เอาออก',
       danger: true,
     })
-    if (yes) await act(() => repository.removePlacement(placement.id), { message: `เอา ${product?.sku ?? 'สินค้า'} ออกจากช่องแล้ว`, placements: true })
+    if (yes)
+      await act(() => repository.removePlacement(placement.id), {
+        message: `เอา ${product?.sku ?? 'สินค้า'} ออกจากช่องแล้ว`,
+        placements: true,
+      })
   }
 
   // --- โครงผัง ---
   const saveCell = (values) =>
-    act(() => repository.saveCell({ zoneCode: zone.code, col: selected.col, level: selected.level, ...values }), {
-      message: `บันทึกช่อง ${selectedKey} แล้ว`,
+    act(
+      () =>
+        repository.saveCell({
+          zoneCode: zone.code,
+          col: selected.col,
+          level: selected.level,
+          ...values,
+        }),
+      {
+        message: `บันทึกช่อง ${selectedKey} แล้ว`,
+        layout: true,
+      },
+    )
+
+  const saveZone = (next) =>
+    act(() => repository.saveZone(next), {
+      message: `บันทึกโซน ${next.code} แล้ว`,
       layout: true,
     })
-
-  const saveZone = (next) => act(() => repository.saveZone(next), { message: `บันทึกโซน ${next.code} แล้ว`, layout: true })
 
   const resizeZone = (cols, levels) => act(() => repository.resizeZone(zone.code, cols, levels), { layout: true })
 
@@ -195,7 +254,13 @@ export default function ShelfMapPage({
       confirmLabel: 'ลบโซน',
       danger: true,
     })
-    if (yes && (await act(() => repository.deleteZone(zone.code), { message: `ลบโซน ${zone.code} แล้ว`, layout: true }))) {
+    if (
+      yes &&
+      (await act(() => repository.deleteZone(zone.code), {
+        message: `ลบโซน ${zone.code} แล้ว`,
+        layout: true,
+      }))
+    ) {
       setZoneCode(null)
       setSelectedKey(null)
     }
@@ -218,6 +283,34 @@ export default function ShelfMapPage({
       { message: `เพิ่มโซน ${code} แล้ว`, layout: true },
     )
     if (ok) setZoneCode(code)
+  }
+
+  const cellPanel = selectedInZone && (
+    <ShelfCellPanel
+      zone={zone}
+      cellRef={selected}
+      cell={cellMap.get(selectedKey)}
+      placements={byCell.get(selectedKey) ?? []}
+      productMap={productMap}
+      products={activeProducts}
+      totals={totals}
+      imageUrls={imageUrls}
+      canPlace={canPlace}
+      editing={editing}
+      busy={busy}
+      onClose={() => setSelectedKey(null)}
+      onAdd={addPlacement}
+      onSaveQty={saveQty}
+      onMove={movePlacement}
+      onRemove={removePlacement}
+      onSaveCell={saveCell}
+    />
+  )
+
+  const changeView = (next) => {
+    setView(next)
+    setNotice(null)
+    setActionError(null)
   }
 
   const summaryRows = currentCode === SUMMARY ? summarizeShelf(allProducts, placements, query) : []
@@ -278,22 +371,31 @@ export default function ShelfMapPage({
       {layoutState === 'ready' && (
         <div className="panel">
           <div className="toolbar">
-            <div className="view-tabs toolbar-tabs shelf-tabs" role="group" aria-label="โซน">
-              {zones.map((z) => (
-                <button key={z.code} type="button" className="btn sm" aria-pressed={z.code === currentCode} onClick={() => changeZone(z.code)}>
-                  โซน {z.code}
-                  {hitsByZone.get(z.code) ? <span className="tab-count">{hitsByZone.get(z.code)}</span> : null}
+            <div className="view-tabs" role="group" aria-label="มุมมอง">
+              {VIEWS.map((v) => (
+                <button key={v.value} type="button" className="btn sm" aria-pressed={v.value === view} onClick={() => changeView(v.value)}>
+                  {v.label}
                 </button>
               ))}
-              {editing && (
-                <button type="button" className="btn sm" onClick={addZone} disabled={busy}>
-                  + เพิ่มโซน
-                </button>
-              )}
-              <button type="button" className="btn sm" aria-pressed={currentCode === SUMMARY} onClick={() => changeZone(SUMMARY)}>
-                สรุปทั้งหมด
-              </button>
             </div>
+            {view === VIEW.MAP && (
+              <div className="view-tabs toolbar-tabs shelf-tabs" role="group" aria-label="โซน">
+                {zones.map((z) => (
+                  <button key={z.code} type="button" className="btn sm" aria-pressed={z.code === currentCode} onClick={() => changeZone(z.code)}>
+                    โซน {z.code}
+                    {hitsByZone.get(z.code) ? <span className="tab-count">{hitsByZone.get(z.code)}</span> : null}
+                  </button>
+                ))}
+                {editing && (
+                  <button type="button" className="btn sm" onClick={addZone} disabled={busy}>
+                    + เพิ่มโซน
+                  </button>
+                )}
+                <button type="button" className="btn sm" aria-pressed={currentCode === SUMMARY} onClick={() => changeZone(SUMMARY)}>
+                  สรุปทั้งหมด
+                </button>
+              </div>
+            )}
             <input
               type="search"
               className="grow"
@@ -302,25 +404,34 @@ export default function ShelfMapPage({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            {currentCode === SUMMARY && (
+            {view === VIEW.MAP && currentCode === SUMMARY && (
               <ExportButton
                 fileName={exportFileName('shelf', toIsoDate(new Date()))}
                 sheetName="ผังชั้นวาง"
                 disabled={summaryRows.length === 0}
-                buildSheet={() => ({ sheetData: shelfSheet(summaryRows, cellKey) })}
+                buildSheet={() => ({
+                  sheetData: shelfSheet(summaryRows, cellKey),
+                })}
               />
             )}
           </div>
 
-          {zones.length === 0 && currentCode !== SUMMARY && (
-            <p className="empty">ยังไม่มีโซน{canEdit ? ' กด "แก้ผัง" แล้ว "+ เพิ่มโซน"' : ''}</p>
-          )}
+          {view === VIEW.MAP && zones.length === 0 && currentCode !== SUMMARY && <p className="empty">ยังไม่มีโซน{canEdit ? ' กด "แก้ผัง" แล้ว "+ เพิ่มโซน"' : ''}</p>}
 
-          {currentCode === SUMMARY && <ShelfSummary rows={summaryRows} cellMap={cellMap} onOpenCell={openCell} />}
+          {view === VIEW.MAP && currentCode === SUMMARY && <ShelfSummary rows={summaryRows} cellMap={cellMap} onOpenCell={openCell} />}
 
-          {zone && (
+          {view === VIEW.MAP && zone && (
             <>
-              {editing && <ShelfZoneTools key={`${zone.code}:${zone.name}`} zone={zone} busy={busy} onResize={resizeZone} onSaveZone={saveZone} onDeleteZone={deleteZone} />}
+              {editing && (
+                <ShelfZoneTools
+                  key={`${zone.code}:${zone.name}`}
+                  zone={zone}
+                  busy={busy}
+                  onResize={resizeZone}
+                  onSaveZone={saveZone}
+                  onDeleteZone={deleteZone}
+                />
+              )}
               <div className="shelf-meta dim">
                 โซน {zone.code}
                 {zone.name && ` · ${zone.name}`} · {zone.cols} คอลัมน์ × {zone.levels} ชั้น · ใช้แล้ว {usage.used}/{usage.total} ช่อง
@@ -339,33 +450,62 @@ export default function ShelfMapPage({
                   onSelect={(key) => setSelectedKey((current) => (current === key ? null : key))}
                   onToggleGap={(col) => saveZone({ ...zone, gapAfter: toggleGap(zone, col) })}
                 />
-                {selectedInZone && (
-                  <ShelfCellPanel
-                    zone={zone}
-                    cellRef={selected}
-                    cell={cellMap.get(selectedKey)}
-                    placements={byCell.get(selectedKey) ?? []}
-                    productMap={productMap}
-                    products={activeProducts}
-                    totals={totals}
-                    imageUrls={imageUrls}
-                    canPlace={canPlace}
-                    editing={editing}
-                    busy={busy}
-                    onClose={() => setSelectedKey(null)}
-                    onAdd={addPlacement}
-                    onSaveQty={saveQty}
-                    onMove={movePlacement}
-                    onRemove={removePlacement}
-                    onSaveCell={saveCell}
-                  />
-                )}
+                {cellPanel}
               </div>
               <p className="hint">
                 คลิกช่องเพื่อดูสินค้า{canPlace ? ' วาง ย้าย หรือเอาสินค้าออก' : ''} · รหัสช่อง: โซน-คอลัมน์-ชั้น เช่น A-02-6 (ชั้น 1 = ล่างสุด)
                 {editing && ' · ปุ่ม เว้น/ติด เหนือคอลัมน์ใช้กำหนดทางเดิน'}
               </p>
             </>
+          )}
+
+          {view === VIEW.THREE_D && (
+            <div className={selectedInZone ? 'shelf-layout with-panel' : 'shelf-layout'}>
+              <Suspense
+                fallback={
+                  <p className="empty" role="status">
+                    กำลังโหลดมุมมอง 3D…
+                  </p>
+                }
+              >
+                <Warehouse3DView
+                  zones={zones}
+                  cells={layout.cells}
+                  placements={placements}
+                  productMap={productMap}
+                  stats={statsMap}
+                  statsError={statsReady ? statsResult.error : null}
+                  period={period}
+                  hits={hits}
+                  query={query}
+                  selectedKey={selectedInZone ? selectedKey : null}
+                  onSelect={(key) => openCell(parseCellCode(key))}
+                  editing={editing && canEdit}
+                  busy={busy}
+                  activeZoneCode={zone?.code ?? null}
+                  onSaveZone={saveZone}
+                />
+              </Suspense>
+              {cellPanel}
+            </div>
+          )}
+
+          {view === VIEW.ANALYTICS && (
+            <ShelfAnalytics
+              zones={zones}
+              cells={layout.cells}
+              placements={placements}
+              products={activeProducts}
+              stats={statsMap}
+              statsState={statsReady ? 'ready' : 'loading'}
+              statsError={statsReady ? statsResult.error : null}
+              period={period}
+              onPeriodChange={setPeriod}
+              onOpenCell={(cell) => {
+                setView(VIEW.THREE_D)
+                openCell(cell)
+              }}
+            />
           )}
         </div>
       )}

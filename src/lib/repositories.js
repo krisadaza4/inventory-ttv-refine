@@ -11,6 +11,7 @@ import {
   toMovement,
   toPlacement,
   toPlacementRow,
+  toMovementStat,
   toProduct,
   toProductRow,
   toProfile,
@@ -350,6 +351,12 @@ export function createRepository(client) {
       const { data, error } = await run(() => client.from('rack_zones').update(row).eq('code', zone.code).select('code'))
       if (error) return { error }
       return { error: data?.length ? null : ERROR_MESSAGE.NOT_FOUND }
+    },
+
+    // สถิติการเบิกออกต่อสินค้าตั้งแต่ fromDate ('YYYY-MM-DD') คำนวณในฐานข้อมูล
+    async movementStats(fromDate) {
+      const { data, error } = await run(() => client.rpc('shelf_movement_stats', { p_from: fromDate }))
+      return { stats: error ? [] : (data ?? []).map(toMovementStat), error }
     },
 
     async resizeZone(code, cols, levels) {

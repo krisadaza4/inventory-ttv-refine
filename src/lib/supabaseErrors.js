@@ -40,6 +40,7 @@ export const ERROR_MESSAGE = {
   NOT_FOUND: 'ไม่พบรายการนี้ หรือไม่มีสิทธิ์แก้ไข',
   IMAGE_TOO_LARGE: 'ไฟล์รูปใหญ่เกินกำหนด',
   SHELF_NOT_INSTALLED: 'ยังไม่ได้ติดตั้งผังชั้นวางในฐานข้อมูล (รัน supabase/migration_shelf_map.sql)',
+  SHELF_STATS_NOT_INSTALLED: 'ยังไม่ได้ติดตั้งสถิติการหยิบในฐานข้อมูล (รัน supabase/migration_shelf_3d.sql)',
   SHELF_FORBIDDEN: 'แก้ผังชั้นวางได้เฉพาะ Developer และ Store/QC',
   SHELF_CELL_INVALID: 'ไม่มีช่องนี้ในผัง',
   SHELF_CELL_REMOVED: 'ช่องนี้ถูกลบออกจากผังอยู่ คืนช่องก่อน',
@@ -110,6 +111,7 @@ const BY_CODE = {
   42501: ERROR_MESSAGE.FORBIDDEN, // insufficient_privilege / ผิดนโยบาย RLS
   PGRST205: ERROR_MESSAGE.SHELF_NOT_INSTALLED, // ไม่พบตาราง (ตารางเดียวที่อาจยังไม่ได้สร้างคือผังชั้นวาง)
   '42P01': ERROR_MESSAGE.SHELF_NOT_INSTALLED, // undefined_table
+  PGRST202: ERROR_MESSAGE.SHELF_STATS_NOT_INSTALLED, // ไม่พบฟังก์ชัน (ตัวเดียวที่อาจยังไม่ได้สร้างคือ shelf_movement_stats)
 }
 
 // unique_violation: แยกจากชื่อ constraint ใน schema.sql

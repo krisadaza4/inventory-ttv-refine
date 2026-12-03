@@ -157,3 +157,40 @@ export function shelfSheet(rows, codeOf) {
     ]),
   ]
 }
+
+// วิเคราะห์ผังชั้นวาง: แผ่น "เบิกบ่อย" / "คำแนะนำจัดวาง" / "การใช้ช่อง" (codeOf = แปลง placement/ช่อง เป็นรหัสช่อง)
+export function shelfAnalyticsSheets({ movers, advice, usage, period }, codeOf) {
+  const moverRows = [
+    header(['อันดับ', 'รหัสสินค้า', 'ชื่อสินค้า', `ครั้งที่เบิก (${period} วัน)`, 'จำนวนที่เบิก', 'คงเหลือ', 'ตำแหน่ง']),
+    ...movers.map((r, i) => [
+      number(i + 1),
+      text(r.product.sku),
+      text(r.product.name),
+      number(r.picks),
+      number(r.qty),
+      number(r.product.onHand),
+      text(r.placements.length ? r.placements.map(codeOf).join(', ') : 'ยังไม่อยู่ในผัง'),
+    ]),
+  ]
+  const adviceRows = [
+    header(['คำแนะนำ', 'รหัสสินค้า', 'ชื่อสินค้า', `ครั้งที่เบิก (${period} วัน)`, 'อยู่ที่', 'ย้ายไป / สลับกับ']),
+    ...advice.moveDown.map((m) => [
+      text('ขายเร็วแต่อยู่ชั้นหยิบยาก'),
+      text(m.product.sku),
+      text(m.product.name),
+      number(m.picks),
+      text(codeOf(m.from)),
+      text(m.target ? `ช่องว่าง ${codeOf(m.target)}` : m.swapWith ? `สลับกับ ${m.swapWith.product.sku} ที่ ${codeOf(m.swapWith.placement)}` : 'ไม่มีช่องว่างชั้นหยิบง่ายในโซน'),
+    ]),
+    ...advice.idleGolden.map((r) => [text('ไม่มีการเบิกแต่อยู่ชั้นหยิบง่าย'), text(r.product.sku), text(r.product.name), number(0), text(codeOf(r.placement)), text('')]),
+  ]
+  const usageRows = [
+    header(['โซน', 'ชื่อโซน', 'ช่องที่ใช้', 'ช่องทั้งหมด', 'ใช้ไป (%)']),
+    ...usage.map((u) => [text(u.zone.code), text(u.zone.name), number(u.used), number(u.total), number(Math.round(u.ratio * 1000) / 10)]),
+  ]
+  return [
+    { data: moverRows, sheet: 'เบิกบ่อย', stickyRowsCount: 1 },
+    { data: adviceRows, sheet: 'คำแนะนำจัดวาง', stickyRowsCount: 1 },
+    { data: usageRows, sheet: 'การใช้ช่อง', stickyRowsCount: 1 },
+  ]
+}

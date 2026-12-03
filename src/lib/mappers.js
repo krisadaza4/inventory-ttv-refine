@@ -109,10 +109,13 @@ export function toMonthlySaleRow(sale) {
 }
 
 // --- ผังชั้นวาง (supabase/migration_shelf_map.sql) ---
-export const RACK_ZONE_COLUMNS = 'code, name, cols, levels, gap_after, sort_order'
+export const RACK_ZONE_COLUMNS = 'code, name, cols, levels, gap_after, sort_order, floor_x, floor_y, rotation_deg'
 export const RACK_CELL_COLUMNS = 'zone_code, col, level, label, color, removed'
 export const PLACEMENT_COLUMNS = 'id, product_id, zone_code, col, level, qty'
 
+const optionalNumber = (value) => (value === null || value === undefined || trimText(value) === '' ? null : Number(value))
+
+// floorX/floorY = ตำแหน่งบนพื้นโกดัง (เมตร) null = จัดเรียงอัตโนมัติในมุมมอง 3D
 export function toRackZone(row) {
   return {
     code: row.code,
@@ -121,17 +124,27 @@ export function toRackZone(row) {
     levels: Number(row.levels),
     gapAfter: (row.gap_after ?? []).map(Number),
     sortOrder: Number(row.sort_order ?? 0),
+    floorX: optionalNumber(row.floor_x),
+    floorY: optionalNumber(row.floor_y),
+    rotationDeg: Number(row.rotation_deg ?? 0),
   }
 }
 
+// ตำแหน่งบนพื้นบันทึกเฉพาะเมื่อส่งมา (การนำเข้าผัง/แก้ชื่อโซนไม่ทับตำแหน่งที่จัดไว้)
 export function toRackZoneRow(zone) {
   return {
     code: zone.code,
     name: trimText(zone.name) || null,
     gap_after: zone.gapAfter ?? [],
     sort_order: zone.sortOrder ?? 0,
+    ...(zone.floorX === undefined ? {} : { floor_x: zone.floorX, floor_y: zone.floorY ?? null, rotation_deg: zone.rotationDeg ?? 0 }),
     updated_at: new Date().toISOString(),
   }
+}
+
+// สถิติการเบิกออก (RPC shelf_movement_stats)
+export function toMovementStat(row) {
+  return { productId: row.product_id, picks: Number(row.picks) || 0, qty: Number(row.qty) || 0, lastDate: row.last_date ?? null }
 }
 
 export function toRackCell(row) {

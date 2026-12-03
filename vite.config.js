@@ -14,6 +14,8 @@ const APP_RELEASE = JSON.parse(readFileSync(new URL('./package.json', import.met
 const VENDOR_GROUPS = [
   { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
   { name: 'supabase', test: /node_modules[\\/]@supabase[\\/]/ },
+  // three.js (มุมมอง 3D ผังชั้นวาง) ใหญ่ ~580 kB แต่โหลดเฉพาะเมื่อกดเปิดมุมมอง 3D
+  { name: 'three', test: /node_modules[\\/]three[\\/]/ },
 ]
 
 function versionFile() {
@@ -36,6 +38,8 @@ export default defineConfig({
     __APP_RELEASE__: JSON.stringify(APP_RELEASE),
   },
   build: {
+    // ไฟล์ three ~565 kB เกินค่าเตือนปกติ (500) แต่โหลดเฉพาะมุมมอง 3D จึงยอมรับได้
+    chunkSizeWarningLimit: 600,
     rolldownOptions: {
       output: {
         codeSplitting: { groups: VENDOR_GROUPS },
