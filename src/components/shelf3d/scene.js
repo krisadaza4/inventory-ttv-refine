@@ -48,7 +48,7 @@ const BRACE = 0.04 // ค้ำทแยง/ค้ำนอน
 const BRACE_STEP = 1.1 // ระยะสูงต่อหนึ่งช่วงค้ำทแยง
 const BEAM = { h: 0.125, t: 0.05 }
 const DECK = 0.03
-const SIGN = { w: 0.9, h: 0.32, t: 0.02, px: 256, py: 96, perRow: 4 }
+const SIGN = { w: 0.9, h: 0.32, t: 0.02, rod: 0.025, px: 256, py: 96, perRow: 4 }
 const CLICK_SLOP = 6 // px: เลื่อนเมาส์เกินนี้ถือว่าหมุนกล้อง ไม่ใช่คลิก
 const FLY_MS = 550
 
@@ -62,6 +62,12 @@ export function webglAvailable() {
 }
 
 const unitBox = () => new THREE.BoxGeometry(1, 1, 1)
+
+// ป้ายรหัสอยู่เหนือของชั้นบนสุด (ของสูงเลยหัวเสา) ไม่บังของเวลาดูช่องชั้นบนใกล้ๆ แขวนบนราวป้ายที่ต่อจากหัวเสาตั้ง
+function signCenterY(zone, top) {
+  const goodsTop = BAY.baseHeight + (zone.levels - 1) * BAY.levelHeight + BAY.levelHeight * CELL_FILL.h
+  return Math.max(top, goodsTop) + 0.1 + SIGN.h / 2
+}
 const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 
 function label(className, text) {
@@ -274,7 +280,7 @@ export class WarehouseScene {
       this.cellMeshes.push(cellMesh)
 
       const zoneLabel = label('shelf3d-label zone', zone.name ? `โซน ${zone.code} · ${zone.name}` : `โซน ${zone.code}`)
-      zoneLabel.position.set(placement.length / 2, top + SIGN.h + 0.7, BAY.depth / 2)
+      zoneLabel.position.set(placement.length / 2, signCenterY(zone, top) + SIGN.h / 2 + 0.55, BAY.depth / 2)
       group.add(zoneLabel)
 
       const pad = new THREE.Mesh(new THREE.PlaneGeometry(placement.length + 0.6, BAY.depth + 0.6), this.materials.zone)
@@ -347,7 +353,6 @@ export class WarehouseScene {
   }
 
   // คานหน้า-หลังสีส้ม + แผ่นชั้นสีเทา ใต้ชั้น 2 ขึ้นไป (ชั้น 1 วางบนพื้น) ข้ามชั้นที่ปิดทั้งช่องแร็ค (เช่น ช่องทางรถลอด)
-  // และคานยึดหัวแร็คด้านหน้า (ที่ติดป้าย)
   buildBeams(zone, top, removed) {
     const levels = []
     const bays = rackBays(zone)
@@ -362,10 +367,8 @@ export class WarehouseScene {
     const s = new THREE.Vector3()
     const beams = new THREE.InstancedMesh(this.box, this.materials.beam, Math.max(1, levels.length * 2))
     const decks = new THREE.InstancedMesh(this.box, this.materials.deck, Math.max(1, levels.length))
-    const ties = new THREE.InstancedMesh(this.box, this.materials.upright, Math.max(1, bays.length))
     beams.count = levels.length * 2
     decks.count = levels.length
-    ties.count = bays.length
     levels.forEach(({ bay, level }, i) => {
       const mid = (bay.start + bay.end) / 2
       const span = bay.end - bay.start
@@ -377,12 +380,8 @@ export class WarehouseScene {
       m.compose(p.set(mid, y - DECK / 2, BAY.depth / 2), q, s.set(span, DECK, BAY.depth - BEAM.t))
       decks.setMatrixAt(i, m)
     })
-    bays.forEach((bay, i) => {
-      m.compose(p.set((bay.start + bay.end) / 2, top - 0.05, BAY.depth - UPRIGHT / 2), q, s.set(bay.end - bay.start, 0.06, 0.05))
-      ties.setMatrixAt(i, m)
-    })
     const group = new THREE.Group()
-    for (const mesh of [beams, decks, ties]) {
+    for (const mesh of [beams, decks]) {
       mesh.computeBoundingSphere()
       group.add(mesh)
     }
@@ -409,8 +408,22 @@ export class WarehouseScene {
     const q = new THREE.Quaternion()
     const s = new THREE.Vector3()
     const plates = new THREE.InstancedMesh(this.box, this.materials.plate, bays.length)
-    const cy = top + SIGN.h / 2 - 0.08
+    const cy = signCenterY(zone, top)
     const z = BAY.depth - UPRIGHT / 2 + 0.03
+    // ราวป้าย: เสาต่อจากหัวเสาตั้งด้านหน้า + ราวนอนหลังป้าย อยู่เหนือของทั้งหมด ไม่ขวางหน้าช่อง
+    const posts = postOffsets(zone)
+    const racks = rackBays(zone)
+    const rods = new THREE.InstancedMesh(this.box, this.materials.upright, posts.length + racks.length)
+    const rodTop = cy + SIGN.h / 2 - 0.04
+    const railZ = z - SIGN.t - SIGN.rod / 2
+    posts.forEach((x, i) => {
+      m.compose(p.set(x, (top + rodTop) / 2, railZ), q, s.set(SIGN.rod * 1.6, rodTop - top, SIGN.rod * 1.6))
+      rods.setMatrixAt(i, m)
+    })
+    racks.forEach((rack, i) => {
+      m.compose(p.set((rack.start + rack.end) / 2, cy, railZ), q, s.set(rack.end - rack.start + BAY.gap, SIGN.rod * 1.6, SIGN.rod))
+      rods.setMatrixAt(posts.length + i, m)
+    })
 
     bays.forEach((bay, i) => {
       const u = (i % SIGN.perRow) * SIGN.px
@@ -451,7 +464,8 @@ export class WarehouseScene {
     const text = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }))
     text.userData = { disposeGeometry: true, disposeMaterial: true }
     plates.computeBoundingSphere()
-    return [plates, text]
+    rods.computeBoundingSphere()
+    return [plates, rods, text]
   }
 
   // colors: Map key → { color, filled } (จาก cellColors) dimmed: Set ของช่องที่ไม่ตรงคำค้น
