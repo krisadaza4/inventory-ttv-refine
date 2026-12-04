@@ -140,6 +140,17 @@ export function frontDirection(rotation) {
   return { x: p.x, z: p.z }
 }
 
+// ผัง 2D แบบยืนในทางเดินหันหน้าเข้าแร็ค: true = คอลัมน์ 1 อยู่ทางขวาของคนที่ยืนดู (เรียงคอลัมน์จากมากไปน้อย ซ้าย → ขวา)
+// คิดจากตำแหน่งโซนบนพื้น: คนหันหน้าสวนทิศด้านหน้าแร็ค มือขวาของคนที่หันไปทาง (fx, fz) ในมุมบนคือ (-fz, fx)
+export function aisleViewReversed(zone) {
+  const pinned = zone.floorX !== null && zone.floorX !== undefined && zone.floorY !== null && zone.floorY !== undefined
+  const rotation = pinned ? zone.rotationDeg : 0
+  const axis = rotatePoint(zone.colsReversed ? -1 : 1, 0, rotation) // ทิศจากคอลัมน์ 1 ไปคอลัมน์สุดท้าย
+  const front = frontDirection(rotation)
+  const right = { x: front.z, z: -front.x }
+  return axis.x * right.x + axis.z * right.z < 0
+}
+
 // กรอบรวมของทั้งโกดัง (โซน + ทางเดิน/ทางเข้า/อาคารอื่น) สำหรับตั้งกล้องและพื้นให้เห็นครบ
 export function warehouseBounds(zones, plan, features = []) {
   if (zones.length === 0) return { minX: -5, maxX: 5, minZ: -5, maxZ: 5, maxY: 3 }

@@ -87,6 +87,14 @@ describe('ทางเดินและตำแหน่งใน grid', () =>
     expect(layout.minWidth).toBe(330)
   })
 
+  it('เรียงกลับด้าน: คอลัมน์มากอยู่ซ้าย ทางเดินยังอยู่ระหว่างคู่คอลัมน์เดิม', () => {
+    const layout = gridLayout({ cols: 5, gapAfter: [3] }, 80, 10, true)
+    expect(layout.order).toEqual([5, 4, 3, 2, 1])
+    expect(layout.gapKeys).toEqual([4, 3, 2, 1, 0])
+    expect(layout.positions.slice(1)).toEqual([6, 5, 4, 2, 1])
+    expect(layout.template).toBe('minmax(80px, 1fr) minmax(80px, 1fr) 10px minmax(80px, 1fr) minmax(80px, 1fr) minmax(80px, 1fr)')
+  })
+
   it('ไม่แทรกทางเดินหลังคอลัมน์สุดท้าย', () => {
     expect(gridLayout({ cols: 2, gapAfter: [2] }).positions.slice(1)).toEqual([1, 2])
   })

@@ -19,6 +19,7 @@ import {
   toggleGap,
   zoneUsage,
 } from '../lib/shelf.js'
+import { aisleViewReversed } from '../lib/shelf3d.js'
 import { statsByProduct } from '../lib/shelfAnalytics.js'
 import { exportFileName, shelfSheet } from '../lib/spreadsheet.js'
 import ConfirmDialog from './ConfirmDialog.jsx'
@@ -478,6 +479,7 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
                 โซน {zone.code}
                 {zone.name && ` · ${zone.name}`} · {zone.cols} คอลัมน์ × {zone.levels} ชั้น · ใช้แล้ว {usage.used}/{usage.total} ช่อง
                 {query.trim() && ` · พบ ${hitsByZone.get(zone.code) ?? 0} ช่อง`}
+                {' · '}มองจากทางเดินหันหน้าเข้าแร็ค คอลัมน์ 1 อยู่ทาง{aisleViewReversed(zone) ? 'ขวา' : 'ซ้าย'}
               </div>
               <div className={selectedInZone ? 'shelf-layout with-panel' : 'shelf-layout'}>
                 <ShelfGrid

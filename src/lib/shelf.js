@@ -60,20 +60,24 @@ export function defaultGaps(cols, group = 2, offset = 0) {
 }
 
 // ตำแหน่งใน CSS grid: คอลัมน์ c อยู่ที่ positions[c] ช่องทางเดินแทรกหลังคอลัมน์ใน gapAfter
-export function gridLayout(zone, cellWidth = 84, gapWidth = 18) {
+// reversed = เรียงคอลัมน์จากมากไปน้อย (ซ้าย → ขวา) order = เลขคอลัมน์ตามลำดับที่เห็นจากซ้าย
+// gapKeys[i] = ทางเดินทางขวาของคอลัมน์ order[i] เก็บเป็นเลขคอลัมน์ที่น้อยกว่าของคู่เสมอ (ตรงกับ gapAfter) 0 = คอลัมน์ขวาสุด
+export function gridLayout(zone, cellWidth = 84, gapWidth = 18, reversed = false) {
   const gaps = new Set(zone.gapAfter ?? [])
+  const order = Array.from({ length: zone.cols }, (_, i) => (reversed ? zone.cols - i : i + 1))
+  const gapKeys = order.map((c, i) => (i < order.length - 1 ? Math.min(c, order[i + 1]) : 0))
   const positions = []
   const tracks = []
   let gapCount = 0
-  for (let c = 1; c <= zone.cols; c += 1) {
+  order.forEach((c, i) => {
     tracks.push(`minmax(${cellWidth}px, 1fr)`)
     positions[c] = tracks.length
-    if (gaps.has(c) && c < zone.cols) {
+    if (gapKeys[i] && gaps.has(gapKeys[i])) {
       tracks.push(`${gapWidth}px`)
       gapCount += 1
     }
-  }
-  return { positions, template: tracks.join(' '), minWidth: zone.cols * cellWidth + gapCount * gapWidth }
+  })
+  return { order, gapKeys, positions, template: tracks.join(' '), minWidth: zone.cols * cellWidth + gapCount * gapWidth }
 }
 
 export function toggleGap(zone, col) {

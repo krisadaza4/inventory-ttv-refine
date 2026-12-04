@@ -13,6 +13,7 @@ import {
   uprightHeight,
   rotatePoint,
   warehouseBounds,
+  aisleViewReversed,
   zoneFootprint,
   zoneLength,
 } from './shelf3d.js'
@@ -99,6 +100,16 @@ describe('แปลนโกดัง', () => {
     const bounds = warehouseBounds(zones, plan)
     expect(bounds.minX).toBe(0)
     expect(bounds.maxZ).toBeCloseTo(5 + BAY.depth)
+  })
+
+  it('ผัง 2D แบบยืนในทางเดิน: คอลัมน์ 1 อยู่ขวาเมื่อคนหันหน้าไปทางที่เลขคอลัมน์ลดลงทางขวา', () => {
+    // แถวหันหน้าทิศใต้ (หมุน 0) นับจากขวา (เช่น B): คนหันหน้าทิศเหนือ คอลัมน์ 1 ฝั่งตะวันออก = ขวามือ
+    expect(aisleViewReversed(zone('B', { floorX: 0, floorY: 12, rotationDeg: 0, colsReversed: true }))).toBe(true)
+    // แถวหันหน้าทิศเหนือ (หมุน 180) นับปกติ (เช่น A): คนหันหน้าทิศใต้ คอลัมน์ 1 ฝั่งตะวันออก = ซ้ายมือ
+    expect(aisleViewReversed(zone('A', { floorX: 16, floorY: 17, rotationDeg: 180, colsReversed: false }))).toBe(false)
+    expect(aisleViewReversed(zone('C', { floorX: 16, floorY: 11, rotationDeg: 180, colsReversed: true }))).toBe(true)
+    expect(aisleViewReversed(zone('D', { floorX: 0, floorY: 6, rotationDeg: 90 }))).toBe(false)
+    expect(aisleViewReversed(zone('E'))).toBe(false) // ยังไม่ได้วางบนพื้น = เรียงปกติ
   })
 
   it('กรอบรวมครอบทางเข้า/ทางเดินที่อยู่นอกแร็คด้วย', () => {

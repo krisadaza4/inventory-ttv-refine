@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { formatQuantity } from '../lib/numberFormat.js'
 import { cellHue, formatCellCode, gridLayout } from '../lib/shelf.js'
+import { aisleViewReversed } from '../lib/shelf3d.js'
 
 // สีพื้นช่อง: สีที่ตั้งเอง > สีอัตโนมัติจากรหัสสินค้าตัวแรก > ไม่มีสี
 function cellTone(cell, first) {
@@ -11,29 +12,30 @@ function cellTone(cell, first) {
 }
 
 // ผังของโซนเดียว ชั้นบนสุดอยู่บน คลิก/Enter = เลือกช่อง
-// editing = แสดงปุ่ม เว้น/ติด ทางเดินเหนือคอลัมน์
+// เรียงซ้าย-ขวาเหมือนยืนในทางเดินหันหน้าเข้าแร็ค (ตามตำแหน่งโซนบนพื้นในมุมมอง 3D)
+// editing = แสดงปุ่ม เว้น/ติด ทางเดินเหนือคอลัมน์ (ทางเดินทางขวาของคอลัมน์นั้น)
 export default function ShelfGrid({ zone, cellMap, byCell, productMap, hits, selectedKey, editing, onSelect, onToggleGap }) {
   const selectedRef = useRef(null)
-  const layout = gridLayout(zone)
+  const layout = gridLayout(zone, undefined, undefined, aisleViewReversed(zone))
   const gaps = new Set(zone.gapAfter)
 
   useEffect(() => {
     selectedRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
   }, [selectedKey, zone.code])
 
-  const heads = Array.from({ length: zone.cols }, (_, i) => {
-    const c = i + 1
+  const heads = layout.order.map((c, i) => {
+    const gap = layout.gapKeys[i]
     return (
       <div key={`h${c}`} className="shelf-colhead" style={{ gridColumn: layout.positions[c], gridRow: 1 }}>
         <span title={`คอลัมน์ ${c}`}>{editing ? c : `คอลัมน์ ${c}`}</span>
-        {editing && c < zone.cols && (
+        {editing && gap > 0 && (
           <button
             type="button"
             className="btn sm"
-            title={gaps.has(c) ? 'ยุบทางเดินหลังคอลัมน์นี้' : 'เว้นทางเดินหลังคอลัมน์นี้'}
-            onClick={() => onToggleGap(c)}
+            title={gaps.has(gap) ? 'ยุบทางเดินทางขวาของคอลัมน์นี้' : 'เว้นทางเดินทางขวาของคอลัมน์นี้'}
+            onClick={() => onToggleGap(gap)}
           >
-            {gaps.has(c) ? 'ติด' : 'เว้น'}
+            {gaps.has(gap) ? 'ติด' : 'เว้น'}
           </button>
         )}
       </div>
@@ -42,7 +44,7 @@ export default function ShelfGrid({ zone, cellMap, byCell, productMap, hits, sel
 
   const cells = []
   for (let level = zone.levels; level >= 1; level -= 1) {
-    for (let col = 1; col <= zone.cols; col += 1) {
+    for (const col of layout.order) {
       const key = formatCellCode(zone.code, col, level)
       const cell = cellMap.get(key)
       const list = byCell.get(key) ?? []
