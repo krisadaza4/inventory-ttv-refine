@@ -80,6 +80,12 @@ export function gridLayout(zone, cellWidth = 84, gapWidth = 18, reversed = false
   return { order, gapKeys, positions, template: tracks.join(' '), minWidth: zone.cols * cellWidth + gapCount * gapWidth }
 }
 
+// เก็บค่าก่อนแก้ไว้ย้อนกลับ ล่าสุดอยู่ท้าย เก็บไม่เกิน limit ครั้ง (ตัดของเก่าสุดทิ้ง)
+export const UNDO_LIMIT = 50
+export function pushUndo(stack, item, limit = UNDO_LIMIT) {
+  return [...stack, item].slice(-limit)
+}
+
 export function toggleGap(zone, col) {
   const gaps = new Set(zone.gapAfter ?? [])
   if (gaps.has(col)) gaps.delete(col)

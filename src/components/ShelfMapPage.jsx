@@ -15,6 +15,7 @@ import {
   placedQuantity,
   placementsByCell,
   placementsByProduct,
+  pushUndo,
   summarizeShelf,
   toggleGap,
   zoneUsage,
@@ -66,6 +67,8 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
   const [confirm, setConfirm] = useState(null)
   const [importOpen, setImportOpen] = useState(false)
   const [printOpen, setPrintOpen] = useState(false)
+  // ค่าโซนก่อนแก้แต่ละครั้ง (ตำแหน่ง/หมุน/นับคอลัมน์/ทางเดิน/ชื่อ) สำหรับปุ่มย้อนกลับและ Ctrl+Z ล่าสุดอยู่ท้าย
+  const [undoStack, setUndoStack] = useState([])
   const [view, setView] = useState(VIEW.MAP)
   // เต็มจอ (มุมมอง 3D + แผงสินค้าในช่อง): ใช้ Fullscreen API ถ้ามี ไม่มี (เช่น iPhone) ขยายเต็มหน้าด้วย CSS แทน
   const fullscreenRef = useRef(null)
@@ -268,11 +271,42 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
       },
     )
 
-  const saveZone = (next) =>
-    act(() => repository.saveZone(next), {
+  const saveZone = async (next) => {
+    const before = zones.find((z) => z.code === next.code)
+    const ok = await act(() => repository.saveZone(next), {
       message: `บันทึกโซน ${next.code} แล้ว`,
       layout: true,
     })
+    if (ok && before) setUndoStack((stack) => pushUndo(stack, before))
+    return ok
+  }
+
+  const undoZone = async () => {
+    const before = undoStack.at(-1)
+    if (!before || busy) return
+    const ok = await act(() => repository.saveZone(before), {
+      message: `ย้อนกลับโซน ${before.code} แล้ว`,
+      layout: true,
+    })
+    if (ok) setUndoStack((stack) => stack.slice(0, -1))
+  }
+  const undoRef = useRef(undoZone)
+  useEffect(() => {
+    undoRef.current = undoZone
+  })
+
+  // Ctrl+Z / ⌘Z ระหว่างแก้ผัง (ไม่แย่งตอนพิมพ์ในช่องกรอก)
+  useEffect(() => {
+    if (!editing) return undefined
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return
+      if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return
+      e.preventDefault()
+      undoRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [editing])
 
   const resizeZone = (cols, levels) => act(() => repository.resizeZone(zone.code, cols, levels), { layout: true })
 
@@ -410,6 +444,17 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
                   <button type="button" className="btn" onClick={() => setImportOpen(true)}>
                     นำเข้าผัง
                   </button>
+                  {editing && (
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={busy || undoStack.length === 0}
+                      title={undoStack.length ? `ย้อนการแก้โซน ${undoStack.at(-1).code} ครั้งล่าสุด (Ctrl+Z) · ย้อนได้อีก ${undoStack.length} ครั้ง` : 'ยังไม่มีการแก้ให้ย้อน'}
+                      onClick={undoZone}
+                    >
+                      ↶ ย้อนกลับ{undoStack.length ? ` (${undoStack.length})` : ''}
+                    </button>
+                  )}
                   <button type="button" className={editing ? 'btn primary' : 'btn'} aria-pressed={editing} onClick={() => setEditing((v) => !v)}>
                     {editing ? 'เสร็จสิ้นการแก้ผัง' : 'แก้ผัง'}
                   </button>

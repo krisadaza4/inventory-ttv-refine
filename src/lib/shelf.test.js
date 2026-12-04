@@ -15,6 +15,7 @@ import {
   placedQuantity,
   placementsByCell,
   placementsByProduct,
+  pushUndo,
   planLegacyImport,
   planLocationImport,
   quantityGap,
@@ -274,5 +275,15 @@ describe('ช่วยกรอก', () => {
   it('รหัสโซนถัดไป', () => {
     expect(nextZoneCode([zoneA, zoneB])).toBe('C')
     expect(nextZoneCode([])).toBe('A')
+  })
+})
+
+describe('ย้อนกลับการแก้โซน', () => {
+  it('ล่าสุดอยู่ท้าย และเก็บไม่เกินจำนวนที่กำหนด', () => {
+    expect(pushUndo([], 'a')).toEqual(['a'])
+    expect(pushUndo(['a', 'b'], 'c', 2)).toEqual(['b', 'c'])
+    const stack = ['a']
+    pushUndo(stack, 'b')
+    expect(stack).toEqual(['a'])
   })
 })
