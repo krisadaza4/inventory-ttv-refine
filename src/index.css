@@ -3711,11 +3711,11 @@ button.shelf-code:hover {
 }
 
 .shelf3d-legend i.shelf3d-path-key {
-  background: #ef4444;
+  background: #c3cbd3;
 }
 
 :root[data-theme='dark'] .shelf3d-legend i.shelf3d-path-key {
-  background: #dc3b3b;
+  background: #b9c1ca;
 }
 
 button.shelf-code.golden {

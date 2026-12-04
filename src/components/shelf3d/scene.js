@@ -16,7 +16,7 @@ import {
   warehouseBounds,
 } from '../../lib/shelf3d.js'
 
-// แร็คแบบ selective pallet rack: เสาตั้งสีน้ำเงิน ค้ำทแยงด้านข้าง คานสีส้ม แผ่นชั้นสีเทา ป้ายรหัสสีขาวบนหัวแร็ค
+// แร็คแบบ selective pallet rack: เสาตั้งสีน้ำเงิน ค้ำทแยงด้านข้าง คานสีส้ม แผ่นชั้นสีเทา ป้ายรหัสสีขาวบนหัวแร็ค ทางเดินสีเทาอ่อนบนพื้น
 const THEME = {
   light: {
     background: '#eef3f0',
@@ -27,7 +27,7 @@ const THEME = {
     deck: '#d3d9df',
     dim: '#dde4e0',
     zone: '#059669',
-    path: '#ef4444',
+    path: '#c3cbd3',
     entrance: '#1f2937',
     block: '#aab3bb',
   },
@@ -40,7 +40,7 @@ const THEME = {
     deck: '#566170',
     dim: '#1c2622',
     zone: '#10b981',
-    path: '#dc3b3b',
+    path: '#b9c1ca',
     entrance: '#f8fafc',
     block: '#3a4450',
   },
