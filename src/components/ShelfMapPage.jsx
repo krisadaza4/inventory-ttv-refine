@@ -21,6 +21,7 @@ import {
 } from '../lib/shelf.js'
 import { aisleViewReversed } from '../lib/shelf3d.js'
 import { statsByProduct } from '../lib/shelfAnalytics.js'
+import { shelfPlanFileName, shelfPlanHtml, shelfPlanSnapshot } from '../lib/shelfPlanFile.js'
 import { exportFileName, shelfSheet } from '../lib/spreadsheet.js'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import ExportButton from './ExportButton.jsx'
@@ -359,6 +360,24 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
     />
   )
 
+  // ไฟล์ shelf-plan.html จากข้อมูลตอนนี้ (แม่แบบโหลดเมื่อกดเท่านั้น)
+  const downloadPlanFile = async () => {
+    setActionError(null)
+    try {
+      const { default: template } = await import('../assets/shelf-plan-template.html?raw')
+      const now = new Date()
+      const html = shelfPlanHtml(template, shelfPlanSnapshot({ zones, cells: layout.cells, placements, productMap, now }))
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = shelfPlanFileName(toIsoDate(now))
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (thrown) {
+      setActionError(`ดาวน์โหลดผังไม่สำเร็จ: ${thrown.message}`)
+    }
+  }
+
   const changeView = (next) => {
     setView(next)
     setNotice(null)
@@ -374,15 +393,26 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
       <PageHead
         page={PAGE.SHELF}
         actions={
-          canEdit &&
           layoutState === 'ready' && (
             <div className="head-actions">
-              <button type="button" className="btn" onClick={() => setImportOpen(true)}>
-                นำเข้าผัง
+              <button
+                type="button"
+                className="btn"
+                title="ไฟล์ shelf-plan.html ของผังตอนนี้ เปิดดูในเบราว์เซอร์ได้โดยไม่ต้องเข้าแอป (ที่แก้ในไฟล์ไม่เข้าแอป)"
+                onClick={downloadPlanFile}
+              >
+                ดาวน์โหลดผัง (.html)
               </button>
-              <button type="button" className={editing ? 'btn primary' : 'btn'} aria-pressed={editing} onClick={() => setEditing((v) => !v)}>
-                {editing ? 'เสร็จสิ้นการแก้ผัง' : 'แก้ผัง'}
-              </button>
+              {canEdit && (
+                <>
+                  <button type="button" className="btn" onClick={() => setImportOpen(true)}>
+                    นำเข้าผัง
+                  </button>
+                  <button type="button" className={editing ? 'btn primary' : 'btn'} aria-pressed={editing} onClick={() => setEditing((v) => !v)}>
+                    {editing ? 'เสร็จสิ้นการแก้ผัง' : 'แก้ผัง'}
+                  </button>
+                </>
+              )}
             </div>
           )
         }
