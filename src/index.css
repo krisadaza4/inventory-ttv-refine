@@ -3685,6 +3685,11 @@ button.shelf-code:hover {
   opacity: 0.95;
 }
 
+.shelf3d-label.feature {
+  font-weight: 500;
+  opacity: 0.9;
+}
+
 .shelf3d-legend {
   display: flex;
   flex-wrap: wrap;
@@ -3703,6 +3708,14 @@ button.shelf-code:hover {
   height: 12px;
   border-radius: 3px;
   border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.shelf3d-legend i.shelf3d-path-key {
+  background: #ef4444;
+}
+
+:root[data-theme='dark'] .shelf3d-legend i.shelf3d-path-key {
+  background: #dc3b3b;
 }
 
 button.shelf-code.golden {

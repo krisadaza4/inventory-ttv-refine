@@ -140,10 +140,13 @@ export function frontDirection(rotation) {
   return { x: p.x, z: p.z }
 }
 
-// กรอบรวมของทั้งโกดัง สำหรับตั้งกล้องให้เห็นครบ
-export function warehouseBounds(zones, plan) {
+// กรอบรวมของทั้งโกดัง (โซน + ทางเดิน/ทางเข้า/อาคารอื่น) สำหรับตั้งกล้องและพื้นให้เห็นครบ
+export function warehouseBounds(zones, plan, features = []) {
   if (zones.length === 0) return { minX: -5, maxX: 5, minZ: -5, maxZ: 5, maxY: 3 }
-  const boxes = zones.map((z) => zoneFootprint(plan.get(z.code)))
+  const boxes = [
+    ...zones.map((z) => zoneFootprint(plan.get(z.code))),
+    ...features.map((f) => ({ minX: f.x, maxX: f.x + f.w, minZ: f.z, maxZ: f.z + f.d })),
+  ]
   return {
     minX: Math.min(...boxes.map((b) => b.minX)),
     maxX: Math.max(...boxes.map((b) => b.maxX)),

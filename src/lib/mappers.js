@@ -144,6 +144,22 @@ export function toRackZoneRow(zone) {
   }
 }
 
+// ของบนพื้นโกดังในมุมมอง 3D (supabase/migration_shelf_floor.sql): ทางเดิน/ทางเข้า/อาคารอื่น เป็นสี่เหลี่ยม (x, z) = มุมซ้ายบน
+export const FLOOR_FEATURE_COLUMNS = 'id, kind, x, z, w, d, heading_deg, label, sort_order'
+
+export function toFloorFeature(row) {
+  return {
+    id: row.id,
+    kind: row.kind,
+    x: Number(row.x),
+    z: Number(row.z),
+    w: Number(row.w),
+    d: Number(row.d),
+    headingDeg: Number(row.heading_deg ?? 0),
+    label: row.label ?? '',
+  }
+}
+
 // สถิติการเบิกออก (RPC shelf_movement_stats)
 export function toMovementStat(row) {
   return { productId: row.product_id, picks: Number(row.picks) || 0, qty: Number(row.qty) || 0, lastDate: row.last_date ?? null }

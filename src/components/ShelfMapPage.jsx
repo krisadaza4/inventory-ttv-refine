@@ -51,6 +51,7 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
   const [layout, setLayout] = useState({ zones: [], cells: [] })
   const [layoutState, setLayoutState] = useState('loading')
   const [layoutError, setLayoutError] = useState(null)
+  const [floorFeatures, setFloorFeatures] = useState([])
   const [attempt, setAttempt] = useState(0)
   const [zoneCode, setZoneCode] = useState(focus?.zoneCode ?? null)
   const [selectedKey, setSelectedKey] = useState(focus ? formatCellCode(focus.zoneCode, focus.col, focus.level) : null)
@@ -122,6 +123,10 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
       setLayout({ zones, cells })
       setLayoutError(null)
       setLayoutState('ready')
+    })
+    // ทางเดินบนพื้นเป็นส่วนเสริมของภาพ 3D โหลดไม่ได้ (เช่น ยังไม่รัน migration_shelf_floor.sql) ก็แสดงผังต่อได้
+    repository.listFloorFeatures().then(({ features }) => {
+      if (active) setFloorFeatures(features)
     })
     return () => {
       active = false
@@ -509,6 +514,7 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
                 <Warehouse3DView
                   zones={zones}
                   cells={layout.cells}
+                  features={floorFeatures}
                   placements={placements}
                   productMap={productMap}
                   stats={statsMap}

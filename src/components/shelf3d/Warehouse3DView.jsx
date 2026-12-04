@@ -52,6 +52,7 @@ function FloorTools({ zone, placement, busy, onSaveZone }) {
 export default function Warehouse3DView({
   zones,
   cells,
+  features = [],
   placements,
   productMap,
   stats,
@@ -74,6 +75,7 @@ export default function Warehouse3DView({
   const [mode, setMode] = useState(COLOR_MODE.PRODUCT)
   const [supported] = useState(webglAvailable)
   const [hitIndex, setHitIndex] = useState(0)
+  const [showFeatures, setShowFeatures] = useState(true)
 
   const plan = useMemo(() => floorPlan(zones), [zones])
   const colors = useMemo(() => cellColors(mode, { zones, cells, placements, productMap, stats }), [mode, zones, cells, placements, productMap, stats])
@@ -101,8 +103,16 @@ export default function Warehouse3DView({
   }, [supported])
 
   useEffect(() => {
+    sceneRef.current?.setFeatures(features)
+  }, [features])
+
+  useEffect(() => {
     sceneRef.current?.setLayout({ zones, plan, cells })
   }, [zones, plan, cells])
+
+  useEffect(() => {
+    sceneRef.current?.setFeaturesVisible(showFeatures)
+  }, [showFeatures])
 
   useEffect(() => {
     sceneRef.current?.applyColors(colors, dimmed)
@@ -154,6 +164,17 @@ export default function Warehouse3DView({
           <button type="button" className="btn sm" onClick={() => sceneRef.current?.view('top')}>
             มุมบน
           </button>
+          {features.length > 0 && (
+            <button
+              type="button"
+              className="btn sm"
+              aria-pressed={showFeatures}
+              title="แสดง/ซ่อนทางเดิน ทางเข้า และอาคารอื่นบนพื้น"
+              onClick={() => setShowFeatures((v) => !v)}
+            >
+              ทางเดิน
+            </button>
+          )}
           {selectedKey && (
             <button type="button" className="btn sm" onClick={() => sceneRef.current?.focusCell(selectedKey)}>
               ไปที่ {selectedKey}
@@ -187,6 +208,12 @@ export default function Warehouse3DView({
             </span>
           ))}
           {mode === COLOR_MODE.HEAT && <span>· เบิกออก {period} วันล่าสุด</span>}
+          {showFeatures && features.some((f) => f.kind === 'path') && (
+            <span>
+              <i className="shelf3d-path-key" aria-hidden="true" />
+              ทางเดิน
+            </span>
+          )}
         </div>
       )}
       {mode === COLOR_MODE.HEAT && statsError && (

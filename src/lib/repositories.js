@@ -1,4 +1,5 @@
 import {
+  FLOOR_FEATURE_COLUMNS,
   MONTHLY_SALES_COLUMNS,
   MOVEMENT_COLUMNS,
   PLACEMENT_COLUMNS,
@@ -6,6 +7,7 @@ import {
   PROFILE_COLUMNS,
   RACK_CELL_COLUMNS,
   RACK_ZONE_COLUMNS,
+  toFloorFeature,
   toMonthlySale,
   toMonthlySaleRow,
   toMovement,
@@ -331,6 +333,14 @@ export function createRepository(client) {
       )
       if (cells.error) return { zones: [], cells: [], error: cells.error }
       return { zones: (zones.data ?? []).map(toRackZone), cells: cells.rows.map(toRackCell), error: null }
+    },
+
+    // ทางเดิน/ทางเข้า/อาคารอื่นบนพื้นโกดัง (แสดงในมุมมอง 3D เท่านั้น)
+    async listFloorFeatures() {
+      const { data, error } = await run(() =>
+        client.from('floor_features').select(FLOOR_FEATURE_COLUMNS).order('sort_order', { ascending: true }).order('id', { ascending: true }),
+      )
+      return { features: error ? [] : (data ?? []).map(toFloorFeature), error }
     },
 
     // สินค้าในช่องทั้งหมด (ใช้ทั้งหน้าผังและบรรทัด "ที่เก็บ" ในตารางสินค้า)

@@ -27,6 +27,9 @@ const THEME = {
     deck: '#d3d9df',
     dim: '#dde4e0',
     zone: '#059669',
+    path: '#ef4444',
+    entrance: '#1f2937',
+    block: '#aab3bb',
   },
   dark: {
     background: '#0e1513',
@@ -37,6 +40,9 @@ const THEME = {
     deck: '#566170',
     dim: '#1c2622',
     zone: '#10b981',
+    path: '#dc3b3b',
+    entrance: '#f8fafc',
+    block: '#3a4450',
   },
 }
 
@@ -49,6 +55,7 @@ const BRACE_STEP = 1.1 // ระยะสูงต่อหนึ่งช่ว
 const BEAM = { h: 0.125, t: 0.05 }
 const DECK = 0.03
 const SIGN = { w: 0.9, h: 0.32, t: 0.02, rod: 0.025, px: 256, py: 96, perRow: 4 }
+const FEATURE = { pathY: 0.01, arrowY: 0.015, blockH: 0.3 }
 const CLICK_SLOP = 6 // px: เลื่อนเมาส์เกินนี้ถือว่าหมุนกล้อง ไม่ใช่คลิก
 const FLY_MS = 550
 
@@ -62,6 +69,29 @@ export function webglAvailable() {
 }
 
 const unitBox = () => new THREE.BoxGeometry(1, 1, 1)
+
+// แผ่นสี่เหลี่ยม 1x1 วางราบบนพื้น (แกน x, z)
+function floorPlane() {
+  const geometry = new THREE.PlaneGeometry(1, 1)
+  geometry.rotateX(-Math.PI / 2)
+  return geometry
+}
+
+// ลูกศร 1x1 วางราบบนพื้น ชี้ไป +x (หมุนรอบแกน y ตาม heading: 90 = ขึ้นในมุมบน)
+function floorArrow() {
+  const shape = new THREE.Shape()
+  shape.moveTo(-0.5, -0.17)
+  shape.lineTo(0.08, -0.17)
+  shape.lineTo(0.08, -0.5)
+  shape.lineTo(0.5, 0)
+  shape.lineTo(0.08, 0.5)
+  shape.lineTo(0.08, 0.17)
+  shape.lineTo(-0.5, 0.17)
+  shape.closePath()
+  const geometry = new THREE.ShapeGeometry(shape)
+  geometry.rotateX(-Math.PI / 2)
+  return geometry
+}
 
 // ป้ายรหัสอยู่เหนือของชั้นบนสุด (ของสูงเลยหัวเสา) ไม่บังของเวลาดูช่องชั้นบนใกล้ๆ แขวนบนราวป้ายที่ต่อจากหัวเสาตั้ง
 function signCenterY(zone, top) {
@@ -84,6 +114,9 @@ export class WarehouseScene {
     this.theme = dark ? THEME.dark : THEME.light
     this.zoneGroups = new Map()
     this.cellMeshes = []
+    this.features = []
+    this.featureGroup = null
+    this.featuresVisible = true
     this.disposables = []
     this.frame = 0
     this.flight = null
@@ -123,10 +156,15 @@ export class WarehouseScene {
       floor: new THREE.MeshStandardMaterial({ color: this.theme.floor, roughness: 1 }),
       zone: new THREE.MeshBasicMaterial({ color: this.theme.zone, transparent: true, opacity: 0.18, depthWrite: false }),
       select: new THREE.LineBasicMaterial({ color: '#f97316' }),
+      path: new THREE.MeshBasicMaterial({ color: this.theme.path }),
+      entrance: new THREE.MeshBasicMaterial({ color: this.theme.entrance, side: THREE.DoubleSide }),
+      block: new THREE.MeshStandardMaterial({ color: this.theme.block, roughness: 0.9 }),
     }
     this.disposables.push(...Object.values(this.materials))
     this.box = unitBox()
-    this.disposables.push(this.box)
+    this.plane = floorPlane()
+    this.arrow = floorArrow()
+    this.disposables.push(this.box, this.plane, this.arrow)
 
     this.selection = new THREE.LineSegments(new THREE.EdgesGeometry(this.box), this.materials.select)
     this.disposables.push(this.selection.geometry)
@@ -192,6 +230,9 @@ export class WarehouseScene {
     this.materials.deck.color.set(this.theme.deck)
     this.materials.floor.color.set(this.theme.floor)
     this.materials.zone.color.set(this.theme.zone)
+    this.materials.path.color.set(this.theme.path)
+    this.materials.entrance.color.set(this.theme.entrance)
+    this.materials.block.color.set(this.theme.block)
     if (this.grid) {
       this.grid.material.color.set(this.theme.grid)
     }
@@ -296,7 +337,7 @@ export class WarehouseScene {
       this.zoneGroups.set(zone.code, group)
     }
 
-    const bounds = warehouseBounds(zones, plan)
+    const bounds = warehouseBounds(zones, plan, this.features)
     this.bounds = bounds
     this.fitFloor(bounds)
     if (!this.fitted) {
@@ -306,6 +347,69 @@ export class WarehouseScene {
     if (this.lastColors) this.applyColors(this.lastColors, this.lastDimmed)
     this.setSelected(this.selectedKey, { fly: false })
     this.highlightZone(this.highlightedZone)
+    this.requestRender()
+  }
+
+  // ทางเดิน (แถบสีบนพื้น) ทางเข้า (ลูกศร) อาคาร/พื้นที่อื่น (กล่องเตี้ย) ใช้พิกัดโลกตรงๆ ไม่ขึ้นกับโซน
+  setFeatures(features) {
+    this.clearFeatures()
+    this.features = features
+    const group = new THREE.Group()
+    group.visible = this.featuresVisible
+    for (const f of features) {
+      const cx = f.x + f.w / 2
+      const cz = f.z + f.d / 2
+      if (f.kind === 'path') {
+        const mesh = new THREE.Mesh(this.plane, this.materials.path)
+        mesh.scale.set(f.w, 1, f.d)
+        mesh.position.set(cx, FEATURE.pathY, cz)
+        group.add(mesh)
+      } else if (f.kind === 'entrance') {
+        const along = f.headingDeg % 180 === 0
+        const mesh = new THREE.Mesh(this.arrow, this.materials.entrance)
+        mesh.scale.set(along ? f.w : f.d, 1, along ? f.d : f.w)
+        mesh.rotation.y = (f.headingDeg * Math.PI) / 180
+        mesh.position.set(cx, FEATURE.arrowY, cz)
+        group.add(mesh)
+      } else if (f.kind === 'block') {
+        const mesh = new THREE.Mesh(this.box, this.materials.block)
+        mesh.scale.set(f.w, FEATURE.blockH, f.d)
+        mesh.position.set(cx, FEATURE.blockH / 2, cz)
+        group.add(mesh)
+      } else continue
+      if (!f.label) continue
+      const tag = label('shelf3d-label feature', f.label)
+      if (f.kind === 'entrance') {
+        // ป้ายอยู่ท้ายลูกศร (ฝั่งนอก) ไม่บังลูกศร
+        const rad = (f.headingDeg * Math.PI) / 180
+        const dir = { x: Math.round(Math.cos(rad)), z: -Math.round(Math.sin(rad)) }
+        const back = (f.headingDeg % 180 === 0 ? f.w : f.d) / 2 + 0.2
+        tag.position.set(cx - dir.x * back, FEATURE.arrowY, cz - dir.z * back)
+        tag.center.set(0.5 + dir.x / 2, 0.5 + dir.z / 2)
+      } else tag.position.set(cx, FEATURE.blockH + 0.4, cz)
+      group.add(tag)
+    }
+    this.featureGroup = group
+    this.world.add(group)
+    if (this.zones) {
+      this.bounds = warehouseBounds(this.zones, this.plan, features)
+      this.fitFloor(this.bounds)
+    }
+    this.requestRender()
+  }
+
+  clearFeatures() {
+    if (!this.featureGroup) return
+    this.featureGroup.traverse((obj) => {
+      if (obj.isCSS2DObject) obj.element.remove()
+    })
+    this.world.remove(this.featureGroup)
+    this.featureGroup = null
+  }
+
+  setFeaturesVisible(visible) {
+    this.featuresVisible = visible
+    if (this.featureGroup) this.featureGroup.visible = visible
     this.requestRender()
   }
 
@@ -654,6 +758,7 @@ export class WarehouseScene {
     el.removeEventListener('pointerleave', this.onPointerLeave)
     this.controls.dispose()
     this.clearZones()
+    this.clearFeatures()
     this.scene.traverse((obj) => {
       if (obj.isCSS2DObject) obj.element.remove()
     })

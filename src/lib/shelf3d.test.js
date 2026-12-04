@@ -101,6 +101,15 @@ describe('แปลนโกดัง', () => {
     expect(bounds.maxZ).toBeCloseTo(5 + BAY.depth)
   })
 
+  it('กรอบรวมครอบทางเข้า/ทางเดินที่อยู่นอกแร็คด้วย', () => {
+    const zones = [zone('A', { floorX: 0, floorY: 0 })]
+    const plan = floorPlan(zones)
+    const bounds = warehouseBounds(zones, plan, [{ kind: 'entrance', x: 8, z: -2, w: 2, d: 1 }])
+    expect(bounds.maxX).toBe(10)
+    expect(bounds.minZ).toBe(-2)
+    expect(bounds.maxZ).toBeCloseTo(BAY.depth)
+  })
+
   it('ย้าย/หมุนแล้วปัดทีละครึ่งเมตร', () => {
     expect(moveZone({ x: 0.2, z: 1, rotation: 270 }, { dx: 0.5, turn: 90 })).toEqual({ floorX: 0.5, floorY: 1, rotationDeg: 0 })
     expect(moveZone({ x: 0, z: 0, rotation: 0 }, { dz: -0.5, turn: -90 })).toEqual({ floorX: 0, floorY: -0.5, rotationDeg: 270 })

@@ -85,6 +85,7 @@ describe('createRepository', () => {
       'insertProducts',
       'listAllMovements',
       'listBundles',
+      'listFloorFeatures',
       'listIssuedOrders',
       'listMonthlySales',
       'listMovements',
@@ -832,6 +833,17 @@ describe('ผังชั้นวาง', () => {
     expect(zones[0]).toEqual({ code: 'A', name: '', cols: 12, levels: 6, gapAfter: [2, 4], sortOrder: 1, floorX: null, floorY: null, rotationDeg: 0, colsReversed: false })
     expect(cells[0]).toEqual({ zoneCode: 'A', col: 1, level: 6, label: 'หน้า', color: '200', removed: false })
     expect(client.calls.filter(([m]) => m === 'from').map(([, t]) => t)).toEqual(['rack_zones', 'rack_cells'])
+  })
+
+  it('listFloorFeatures: แปลงเป็นตัวเลขและ camelCase', async () => {
+    const client = fakeClient({
+      data: [{ id: 'f1', kind: 'entrance', x: '24.0', z: '7.95', w: '2.2', d: '1.2', heading_deg: 180, label: 'ทางเข้า', sort_order: 6 }],
+      error: null,
+    })
+    const { features, error } = await createRepository(client).listFloorFeatures()
+    expect(error).toBeNull()
+    expect(features).toEqual([{ id: 'f1', kind: 'entrance', x: 24, z: 7.95, w: 2.2, d: 1.2, headingDeg: 180, label: 'ทางเข้า' }])
+    expect(client.calls.filter(([m]) => m === 'from').map(([, t]) => t)).toEqual(['floor_features'])
   })
 
   it('listPlacements: qty ว่าง = null', async () => {
