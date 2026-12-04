@@ -3262,6 +3262,15 @@ td.col-stock.stock-out b {
   gap: 8px 16px;
 }
 
+.shelf-print {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shelf-print select {
+  width: auto;
+}
+
 .shelf-stepper {
   display: flex;
   align-items: center;

@@ -30,6 +30,7 @@ import ShelfAnalytics from './ShelfAnalytics.jsx'
 import ShelfCellPanel from './ShelfCellPanel.jsx'
 import ShelfGrid from './ShelfGrid.jsx'
 import ShelfImportDialog from './ShelfImportDialog.jsx'
+import ShelfPrintBar from './ShelfPrintBar.jsx'
 import ShelfSummary from './ShelfSummary.jsx'
 import ShelfZoneTools from './ShelfZoneTools.jsx'
 
@@ -64,6 +65,7 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
   const [actionError, setActionError] = useState(null)
   const [confirm, setConfirm] = useState(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [printOpen, setPrintOpen] = useState(false)
   const [view, setView] = useState(VIEW.MAP)
   // เต็มจอ (มุมมอง 3D + แผงสินค้าในช่อง): ใช้ Fullscreen API ถ้ามี ไม่มี (เช่น iPhone) ขยายเต็มหน้าด้วย CSS แทน
   const fullscreenRef = useRef(null)
@@ -477,6 +479,11 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
+            {view === VIEW.MAP && zone && (
+              <button type="button" className="btn" aria-pressed={printOpen} title="พิมพ์ผังของโซนนี้ เลือกช่วงคอลัมน์ได้" onClick={() => setPrintOpen((v) => !v)}>
+                พิมพ์
+              </button>
+            )}
             {view === VIEW.MAP && currentCode === SUMMARY && (
               <ExportButton
                 fileName={exportFileName('shelf', toIsoDate(new Date()))}
@@ -504,6 +511,9 @@ export default function ShelfMapPage({ allProducts, imageUrls, role, repository,
                   onSaveZone={saveZone}
                   onDeleteZone={deleteZone}
                 />
+              )}
+              {printOpen && (
+                <ShelfPrintBar key={`${zone.code}:${zone.cols}`} zone={zone} cellMap={cellMap} byCell={byCell} productMap={productMap} onClose={() => setPrintOpen(false)} />
               )}
               <div className="shelf-meta dim">
                 โซน {zone.code}
