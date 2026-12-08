@@ -22,6 +22,16 @@ import {
   toRackZone,
   toRackZoneRow,
 } from './mappers.js'
+import {
+  BACKUP_BUCKET,
+  BACKUP_LOG_COLUMNS,
+  BACKUP_TIERS,
+  DOWNLOAD_URL_TTL,
+  downloadFileName,
+  parseBackupPath,
+  sortBackupFiles,
+  toBackupLog,
+} from './autoBackup.js'
 import { isPlainCell } from './shelf.js'
 import { groupIdsByValue } from './bulkEdit.js'
 import { IMAGE_BUCKET, IMAGE_URL_TTL, LOGO_PATH, imagePathFor } from './productImages.js'
@@ -513,6 +523,38 @@ export function createRepository(client) {
         if (data.length < EXPORT_PAGE_SIZE) break
       }
       return { movements: all, error: null }
+    },
+
+    // สำรองข้อมูลอัตโนมัติ: ผลครั้งล่าสุด (ยังไม่เคยสำรองคืน log: null) อ่านได้เฉพาะ admin / store_qc
+    async getLatestBackup() {
+      const { data, error } = await run(() =>
+        client.from('backup_log').select(BACKUP_LOG_COLUMNS).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      )
+      return { log: error ? null : toBackupLog(data), error }
+    },
+
+    // ไฟล์สำรองทุกชั้น [{ tier, name, path, size, updatedAt }] เรียงรายเดือน > รายสัปดาห์ > รายวัน
+    async listBackupFiles() {
+      const files = []
+      for (const tier of BACKUP_TIERS) {
+        const { data, error } = await run(() => client.storage.from(BACKUP_BUCKET).list(tier, { limit: 100 }))
+        if (error) return { files: [], error }
+        for (const item of data ?? []) {
+          const path = `${tier}/${item.name}`
+          if (parseBackupPath(path)) {
+            files.push({ tier, name: item.name, path, size: item.metadata?.size ?? null, updatedAt: item.updated_at ?? null })
+          }
+        }
+      }
+      return { files: sortBackupFiles(files), error: null }
+    },
+
+    // ลิงก์ดาวน์โหลดชั่วคราว (ตั้งชื่อไฟล์ให้บอกชั้นและวันที่)
+    async getBackupDownloadUrl(path) {
+      const { data, error } = await run(() =>
+        client.storage.from(BACKUP_BUCKET).createSignedUrl(path, DOWNLOAD_URL_TTL, { download: downloadFileName(path) }),
+      )
+      return { url: error ? null : (data?.signedUrl ?? null), error }
     },
 
     // ไม่มี profile คืน profile: null (หน้าจอแสดง "ยังไม่ได้กำหนดบทบาท")

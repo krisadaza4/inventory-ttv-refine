@@ -1,6 +1,7 @@
-// เตือน admin ให้สำรองข้อมูล: จำวันที่สำรองล่าสุดในเบราว์เซอร์ (แยกแต่ละเครื่อง)
+// เตือนให้เก็บสำเนาไว้นอกระบบเดือนละครั้ง (ระบบสำรองใน Supabase ให้ทุกวันอยู่แล้ว)
+// จำวันที่ดาวน์โหลดไฟล์สำรองล่าสุดในเบราว์เซอร์ (แยกแต่ละเครื่อง) นับทั้งไฟล์สำรองอัตโนมัติและ Excel
 export const BACKUP_KEY = 'inventory-ttv:last-backup'
-export const REMIND_AFTER_DAYS = 7
+export const REMIND_AFTER_DAYS = 30
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -36,7 +37,8 @@ export function daysSince(last, today) {
 // ข้อความเตือน หรือ null ถ้ายังไม่ถึงเวลา
 export function backupReminder(last, today) {
   const days = daysSince(last, today)
-  if (days === null) return 'เครื่องนี้ยังไม่เคยสำรองข้อมูล กด "สำรองข้อมูล" เพื่อเก็บไฟล์ Excel ไว้'
+  const how = 'กด "ไฟล์สำรองอัตโนมัติ" แล้วดาวน์โหลดไฟล์รายเดือน เก็บไว้ในคอมหรือ Google Drive'
+  if (days === null) return `เครื่องนี้ยังไม่เคยเก็บสำเนาข้อมูลไว้นอกระบบ ${how}`
   if (days < REMIND_AFTER_DAYS) return null
-  return `สำรองข้อมูลครั้งล่าสุด ${days} วันที่แล้ว กด "สำรองข้อมูล" เพื่อเก็บไฟล์ใหม่`
+  return `เก็บสำเนาข้อมูลไว้นอกระบบครั้งล่าสุด ${days} วันที่แล้ว ${how}`
 }

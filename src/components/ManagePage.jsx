@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ACTIVE_VIEW, countByActive, filterByActive, readActiveView, saveActiveView } from '../lib/activeView.js'
+import { backupHealth } from '../lib/autoBackup.js'
 import { backupReminder, readLastBackup, saveLastBackup } from '../lib/backupReminder.js'
 import { toIsoDate } from '../lib/dateFormat.js'
 import { PAGE } from '../lib/menu.js'
 import { formatQuantity } from '../lib/numberFormat.js'
 import { filterByCategory, listCategories, searchProducts } from '../lib/stockRules.js'
+import AutoBackupDialog from './AutoBackupDialog.jsx'
 import BackupButton from './BackupButton.jsx'
 import BundleManager from './BundleManager.jsx'
 import BulkCategoryBar from './BulkCategoryBar.jsx'
@@ -63,9 +65,27 @@ export default function ManagePage({
   const [notice, setNotice] = useState(null)
   // null | 'express' (รายการจาก Express) | 'stock' (ไฟล์สต็อก รูป + ยอด) | 'images' (แทนที่รูปจากไฟล์) | 'reorder' (ตั้งจุดสั่งซื้อ)
   const [importing, setImporting] = useState(null)
-  // วันที่สำรองข้อมูลล่าสุดของเครื่องนี้ เกิน 7 วัน (หรือไม่เคย) แสดงแถบเตือน
+  // วันที่เก็บสำเนาข้อมูลไว้นอกระบบล่าสุดของเครื่องนี้ เกิน 30 วัน (หรือไม่เคย) แสดงแถบเตือน
   const [lastBackup, setLastBackup] = useState(() => readLastBackup())
   const reminder = backupReminder(lastBackup, toIsoDate(new Date()))
+  const markBackedUp = () => {
+    const today = toIsoDate(new Date())
+    saveLastBackup(today)
+    setLastBackup(today)
+  }
+  // ผลสำรองอัตโนมัติครั้งล่าสุด undefined = กำลังโหลด / โหลดไม่ได้ (ไม่แสดงอะไร)
+  const [latestBackup, setLatestBackup] = useState(undefined)
+  const autoHealth = latestBackup === undefined ? null : backupHealth(latestBackup)
+
+  useEffect(() => {
+    let cancelled = false
+    repository.getLatestBackup().then(({ log, error }) => {
+      if (!cancelled && !error) setLatestBackup(log)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [repository])
   // id สินค้าที่เลือกไว้ตั้งหมวดหมู่ทีละหลายรายการ
   const [selected, setSelected] = useState(() => new Set())
 
@@ -267,19 +287,22 @@ export default function ManagePage({
             <button type="button" className="btn btn-reorder" onClick={() => setImporting('bundles')} disabled={importing !== null}>
               ชุดสินค้า (Bundle)
             </button>
-            <BackupButton
-              repository={repository}
-              onBackedUp={(date) => {
-                saveLastBackup(date)
-                setLastBackup(date)
-              }}
-            />
+            <button type="button" className="btn btn-backup" onClick={() => setImporting('auto-backup')} disabled={importing !== null}>
+              ไฟล์สำรองอัตโนมัติ
+            </button>
+            <BackupButton repository={repository} onBackedUp={markBackedUp} />
             <button type="button" className="btn primary" onClick={startNew}>
               + เพิ่มสินค้าใหม่
             </button>
           </div>
         }
       />
+
+      {autoHealth && autoHealth.level !== 'ok' && (
+        <p className={autoHealth.level === 'error' ? 'alert' : 'notice backup-reminder'} role="alert">
+          {autoHealth.text}
+        </p>
+      )}
 
       {reminder && (
         <p className="notice backup-reminder" role="status">
@@ -291,6 +314,15 @@ export default function ManagePage({
         <p className="notice" role="status">
           {notice}
         </p>
+      )}
+
+      {importing === 'auto-backup' && (
+        <AutoBackupDialog
+          repository={repository}
+          latest={latestBackup ?? null}
+          onDownloaded={markBackedUp}
+          onClose={() => setImporting(null)}
+        />
       )}
 
       {importing === 'bundles' && (

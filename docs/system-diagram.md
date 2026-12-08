@@ -1,6 +1,6 @@
 # แผนผังระบบ TTV Stock (inventory-ttv)
 
-> อ้างอิงโค้ดเวอร์ชัน v1.28.0 (2026-12-04) · เขียนเมื่อ 2026-12-08
+> อ้างอิงโค้ดเวอร์ชัน v1.29.0 (2026-12-08) · เขียนเมื่อ 2026-12-08
 > ดูภาพแผนผังได้ใน VS Code (ติดตั้ง Markdown Preview Mermaid) หรือบน GitHub ซึ่งแสดง Mermaid ให้เอง
 
 ---
@@ -33,7 +33,8 @@ flowchart LR
     AUTH["Auth<br/>อีเมล + รหัสผ่าน<br/>บังคับเข้าใหม่ทุก 12 ชม."]
     API["PostgREST API<br/>+ RPC functions"]
     DB[("Postgres<br/>ตาราง + view + RLS")]
-    ST[("Storage<br/>bucket: product-images")]
+    ST[("Storage<br/>product-images · backups")]
+    FN["Edge Function daily-backup<br/>+ pg_cron 18:00"]
   end
 
   GH -- "push main → deploy อัตโนมัติ" --> WEB
@@ -43,6 +44,8 @@ flowchart LR
   WEB --> API --> DB
   WEB -- "อัปโหลด / signed URL รูป" --> ST
   WEB -. "ตรวจทุกระยะ" .-> VER
+  FN -- "สำรองทุกวัน" --> DB
+  FN --> ST
 ```
 
 ### ไฟล์ที่ทำงานนอกเว็บ (โฟลเดอร์ TTV-Stock)
@@ -203,6 +206,7 @@ erDiagram
 
 **View**
 - `product_stock` — สินค้า + **จำนวนคงเหลือ** (รวมจาก `stock_movements`) + สถานะ หมด / ใกล้หมด / ปกติ — หน้าสินค้าคงคลังอ่านจาก view นี้
+- ตาราง `backup_log` — ผลการสำรองข้อมูลอัตโนมัติแต่ละรอบ (ดู [backup-restore.md](backup-restore.md))
 - `warehouse_stock`, ตาราง `warehouses`, `product_warehouses` — ของระบบคลังย่อยเดิม (ตามแผนอัพเดทถัดไปจะเอาออก)
 
 **ฟังก์ชัน RPC (เขียนข้อมูลสำคัญผ่านฟังก์ชันเท่านั้น)**
@@ -217,6 +221,7 @@ erDiagram
 | `resize_rack_zone` / `delete_rack_zone` | ปรับขนาด / ลบโซนชั้นวาง |
 | `shelf_movement_stats` | สถิติการเคลื่อนไหวต่อช่อง (heatmap / analytics) |
 | `current_app_role` | คืนบทบาทของผู้ใช้ปัจจุบัน ใช้ใน RLS |
+| `backup_token_valid` | ตรวจ token ของตัวตั้งเวลาสำรองข้อมูล (เรียกได้เฉพาะ service role) |
 
 ---
 
@@ -293,4 +298,5 @@ flowchart LR
 | Excel | read-excel-file, write-excel-file |
 | ฐานข้อมูล / Auth / ไฟล์รูป | Supabase (Postgres + RLS, Auth, Storage) |
 | โฮสต์ | Vercel (deploy อัตโนมัติจาก `main`) |
+| สำรองข้อมูล | pg_cron + pg_net → Supabase Edge Function → Storage bucket `backups` |
 | เทสต์ / lint | Vitest, oxlint |

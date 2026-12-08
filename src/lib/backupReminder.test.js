@@ -40,12 +40,13 @@ describe('daysSince', () => {
 })
 
 describe('backupReminder', () => {
-  it('ยังไม่เคยสำรอง เตือน', () => {
-    expect(backupReminder(null, '2026-10-02')).toMatch('ยังไม่เคยสำรอง')
+  it('ยังไม่เคยเก็บสำเนา เตือนพร้อมบอกวิธี', () => {
+    expect(backupReminder(null, '2026-10-02')).toMatch('ยังไม่เคยเก็บสำเนา')
+    expect(backupReminder(null, '2026-10-02')).toMatch('ไฟล์สำรองอัตโนมัติ')
   })
 
-  it('ไม่ถึง 7 วัน ไม่เตือน, 7 วันขึ้นไป เตือนพร้อมจำนวนวัน', () => {
-    expect(backupReminder('2026-09-26', '2026-10-02')).toBeNull()
-    expect(backupReminder('2026-09-25', '2026-10-02')).toMatch('7 วันที่แล้ว')
+  it('ไม่ถึง 30 วัน ไม่เตือน, 30 วันขึ้นไป เตือนพร้อมจำนวนวัน', () => {
+    expect(backupReminder('2026-09-03', '2026-10-02')).toBeNull()
+    expect(backupReminder('2026-09-02', '2026-10-02')).toMatch('30 วันที่แล้ว')
   })
 })

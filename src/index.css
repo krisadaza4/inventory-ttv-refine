@@ -3860,3 +3860,37 @@ button.shelf-code.golden {
     max-height: 45vh;
   }
 }
+
+/* หน้าต่างไฟล์สำรองอัตโนมัติ (หน้าจัดการสินค้า) */
+.product-dialog.backup-dialog {
+  width: min(640px, calc(100vw - 32px));
+}
+
+.backup-dialog .panel-body > p {
+  margin: 0 0 12px;
+}
+
+.backup-table {
+  width: 100%;
+}
+
+.backup-table td:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.backup-tier {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.backup-tier.tier-monthly {
+  border-color: var(--ok-border, var(--border));
+  background: var(--ok-bg, transparent);
+  color: var(--ok, inherit);
+  font-weight: 600;
+}

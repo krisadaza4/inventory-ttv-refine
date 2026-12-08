@@ -79,11 +79,14 @@ describe('createRepository', () => {
       'addPlacement',
       'deleteProducts',
       'deleteZone',
+      'getBackupDownloadUrl',
+      'getLatestBackup',
       'getLogoUrl',
       'getMyProfile',
       'importShelf',
       'insertProducts',
       'listAllMovements',
+      'listBackupFiles',
       'listBundles',
       'listFloorFeatures',
       'listIssuedOrders',
@@ -641,6 +644,11 @@ const withStorage = (client, results = {}) => {
         remove: call('remove'),
         createSignedUrls: call('createSignedUrls'),
         createSignedUrl: call('createSignedUrl'),
+        list: async (...args) => {
+          client.calls.push(['storage', bucket, 'list', ...args])
+          const result = results.list
+          return (typeof result === 'function' ? result(...args) : result) ?? { data: [], error: null }
+        },
       }
     },
   }
@@ -948,5 +956,44 @@ describe('ผังชั้นวาง', () => {
   it('ฟังก์ชันสถิติยังไม่ได้สร้าง: แจ้งให้รัน migration เฟส 2', async () => {
     const client = fakeClient({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.shelf_movement_stats' } })
     expect((await createRepository(client).movementStats('2026-09-04')).error).toBe(ERROR_MESSAGE.SHELF_STATS_NOT_INSTALLED)
+  })
+})
+
+describe('ไฟล์สำรองอัตโนมัติ', () => {
+  it('รวมไฟล์ทุกชั้นจาก bucket backups ข้ามไฟล์ที่ไม่ใช่ไฟล์สำรอง แล้วเรียงรายเดือนก่อน', async () => {
+    const byTier = {
+      monthly: [{ name: '2026-12.json.gz', metadata: { size: 155058 } }],
+      weekly: [{ name: '.emptyFolderPlaceholder' }],
+      daily: [
+        { name: '2026-12-07.json.gz', metadata: { size: 150000 } },
+        { name: '2026-12-08.json.gz', metadata: { size: 155058 } },
+      ],
+    }
+    const client = withStorage(fakeClient(), { list: (tier) => ({ data: byTier[tier], error: null }) })
+    const { files, error } = await createRepository(client).listBackupFiles()
+    expect(error).toBeNull()
+    expect(files.map((f) => f.path)).toEqual(['monthly/2026-12.json.gz', 'daily/2026-12-08.json.gz', 'daily/2026-12-07.json.gz'])
+    expect(files[0]).toMatchObject({ tier: 'monthly', size: 155058 })
+    expect(storageCalls(client).every(([, bucket]) => bucket === 'backups')).toBe(true)
+  })
+
+  it('อ่านรายการไม่ได้ คืน error เป็นข้อความไทย', async () => {
+    const client = withStorage(fakeClient(), { list: { data: null, error: { message: 'Failed to fetch' } } })
+    const { files, error } = await createRepository(client).listBackupFiles()
+    expect(files).toEqual([])
+    expect(error).toBeTruthy()
+  })
+
+  it('ขอลิงก์ดาวน์โหลด 60 วินาที พร้อมชื่อไฟล์ที่บอกชั้นและวันที่', async () => {
+    const client = withStorage(fakeClient(), { createSignedUrl: { data: { signedUrl: 'https://x/b' }, error: null } })
+    expect(await createRepository(client).getBackupDownloadUrl('monthly/2026-12.json.gz')).toEqual({ url: 'https://x/b', error: null })
+    expect(storageCalls(client)[0]).toEqual([
+      'storage',
+      'backups',
+      'createSignedUrl',
+      'monthly/2026-12.json.gz',
+      60,
+      { download: 'ttv-backup-monthly-2026-12.json.gz' },
+    ])
   })
 })
