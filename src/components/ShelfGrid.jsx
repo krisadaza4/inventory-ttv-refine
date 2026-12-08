@@ -1,14 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { formatQuantity } from '../lib/numberFormat.js'
-import { cellHue, formatCellCode, gridLayout } from '../lib/shelf.js'
+import { cellFill, formatCellCode, gridLayout, textOn } from '../lib/shelf.js'
 import { aisleViewReversed } from '../lib/shelf3d.js'
 
-// สีพื้นช่อง: สีที่ตั้งเอง > สีอัตโนมัติจากรหัสสินค้าตัวแรก > ไม่มีสี
+// สีพื้นช่อง: สีที่ตั้งเอง > สีอัตโนมัติจากรหัสสินค้าตัวแรก > ไม่มีสี (ค่าคงที่ทั้งโหมดสว่าง/มืด)
 function cellTone(cell, first) {
-  if (cell?.color === 'gray') return { '--shelf-h': 0, '--shelf-s': '0%' }
-  if (cell?.color) return { '--shelf-h': Number(cell.color) }
-  if (first) return { '--shelf-h': cellHue(first.sku) }
-  return null
+  const fill = cellFill(cell, first?.sku ?? null)
+  return fill ? { '--shelf-bg': fill, '--shelf-fg': textOn(fill) } : null
 }
 
 // ผังของโซนเดียว ชั้นบนสุดอยู่บน คลิก/Enter = เลือกช่อง

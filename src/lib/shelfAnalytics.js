@@ -1,5 +1,5 @@
 // วิเคราะห์ผังชั้นวาง: สีต่อช่องตามโหมด (มุมมอง 3D) สินค้าขายเร็ว และคำแนะนำจัดวาง — ฟังก์ชันล้วน
-import { cellHue, cellKey, formatCellCode, placementsByCell, placementsByProduct, quantityGap } from './shelf.js'
+import { cellFill, cellKey, formatCellCode, placementsByCell, placementsByProduct, quantityGap } from './shelf.js'
 
 export const COLOR_MODE = { PRODUCT: 'product', HEAT: 'heat', STOCK: 'stock', CHECK: 'check' }
 
@@ -82,11 +82,8 @@ export function heatColor(t) {
   return rgbToHex(a.map((x, k) => x + (b[k] - x) * f))
 }
 
-const productColor = (cell, first) => {
-  if (cell?.color === 'gray') return GRAY
-  if (cell?.color) return `hsl(${Number(cell.color)}, 60%, 58%)`
-  return `hsl(${cellHue(first.sku)}, 60%, 58%)`
-}
+// สีเดียวกับผัง 2 มิติ ช่องที่ตั้ง "ไม่มีสี" ใช้เทา
+const productColor = (cell, first) => cellFill(cell, first?.sku ?? null) ?? GRAY
 
 // สีทุกช่องของทุกโซน: Map key → { color, filled, value? }
 // filled=false = ช่องว่าง (วาดเป็นแผ่นบาง) ช่องที่ลบออกจากผังไม่อยู่ในผลลัพธ์
@@ -110,7 +107,7 @@ export function cellColors(mode, { zones, cells, placements, productMap, stats =
         const products = list.map((p) => productMap.get(p.productId))
         if (list.length === 0) {
           result.set(key, {
-            color: mode === COLOR_MODE.CHECK ? COLOR.empty : cell?.color && mode === COLOR_MODE.PRODUCT ? productColor(cell, null) : GRAY,
+            color: mode === COLOR_MODE.CHECK ? COLOR.empty : mode === COLOR_MODE.PRODUCT ? productColor(cell, null) : GRAY,
             filled: false,
           })
           continue

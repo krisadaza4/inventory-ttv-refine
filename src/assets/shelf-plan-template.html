@@ -39,6 +39,8 @@ button:focus-visible,input:focus-visible,.cell:focus-visible{outline:3px solid v
 .cell .body small{font-weight:400;color:var(--mute)}
 .cell .body b{font-size:17px}
 .cell.has .body,.cell.col .body{background:hsl(var(--h) var(--cs) var(--cl))}
+.cell.hex .body{background:var(--bgc);color:var(--fgc)}.cell.hex .body small{color:inherit;opacity:.75}
+.cell.none .body{background:transparent}
 .cell .tag{background:var(--tag);color:var(--tagink);font-size:12px;font-weight:700;text-align:center;padding:1px 0}
 .cell.l1 .tag{background:var(--tag1);color:var(--ink)}
 .cell.sel{outline:4px solid var(--hl);outline-offset:-4px;z-index:1}
@@ -114,9 +116,9 @@ function showPal(d,code){
   const p=document.createElement("div");p.className="pal";
   const add=(val,label,bg)=>{const b=document.createElement("button");b.type="button";b.title=label;b.setAttribute("aria-label","สี "+label);b.style.background=bg;if(cellColor[code]===val)b.className="on";
     b.onclick=e=>{e.stopPropagation();if(val===undefined)delete cellColor[code];else cellColor[code]=val;saveColors();render()};p.append(b)};
-  add(undefined,"อัตโนมัติตามชื่อสินค้า","repeating-linear-gradient(45deg,#bbb 0 3px,#fff 3px 6px)");
-  [[0,"แดง"],[25,"ส้ม"],[50,"เหลือง"],[95,"เขียว"],[170,"เขียวน้ำทะเล"],[200,"ฟ้า"],[230,"น้ำเงิน"],[270,"ม่วง"],[320,"ชมพู"]].forEach(([h,n])=>add(h,n,`hsl(${h} 70% 65%)`));
-  add("g","เทา","hsl(0 0% 70%)");
+  add(undefined,"อัตโนมัติตามชื่อสินค้า","linear-gradient(135deg,#f87171,#facc15,#4ade80,#60a5fa)");
+  add("n","ไม่มีสี","linear-gradient(135deg,#fff 45%,#ef4444 45% 55%,#fff 55%)");
+  (SNAP.palette||[]).forEach(([v,n])=>add(v,n,v));
   p.onclick=e=>e.stopPropagation();p.ondblclick=e=>e.stopPropagation();p.onmousedown=e=>e.stopPropagation();
   d.append(p);
 }
@@ -166,6 +168,7 @@ Object.keys(data).forEach(c=>{if(!Array.isArray(data[c]))data[c]=[data[c]]});
 const $=id=>document.getElementById(id);
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
 function hue(s){let h=0;for(const ch of s.toLowerCase())h=(h*31+ch.charCodeAt(0))%360;return h}
+function ink(x){const v=[1,3,5].map(i=>{const c=parseInt(x.slice(i,i+2),16)/255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]>.36?"#111827":"#fff"}
 function msg(t){$("msg").textContent=t}
 function render(){
   $("tabs").innerHTML="";
@@ -214,7 +217,9 @@ function render(){
     d.className="cell"+(it?" has":"")+(l===1?" l1":"")+(code===sel?" sel":"")+(cfg[zone].removed[code]?" gone":"")+(items.length>1?" multi":"")+(q&&items.some(x=>x.name.toLowerCase().includes(q))?" hit":"");
     d.tabIndex=0;d.setAttribute("role","button");d.setAttribute("aria-label","ชั้น "+code);
     const cc=cellColor[code];
-    if(cc!==undefined){d.classList.add("col");d.style.setProperty("--h",cc==="g"?0:cc);if(cc==="g")d.style.setProperty("--cs","0%")}else if(it)d.style.setProperty("--h",hue(it.name));
+    if(cc==="n")d.classList.add("none");
+    else if(typeof cc==="string"&&cc[0]==="#"){d.classList.add("col","hex");d.style.setProperty("--bgc",cc);d.style.setProperty("--fgc",ink(cc))}
+    else if(cc!==undefined){d.classList.add("col");d.style.setProperty("--h",cc==="g"?0:cc);if(cc==="g")d.style.setProperty("--cs","0%")}else if(it)d.style.setProperty("--h",hue(it.name));
     d.innerHTML=`<div class="body"></div><div class="tag">${code}</div>`;
     items.forEach(x=>{const n=document.createElement("span"),b=document.createElement("b");n.textContent=x.name;d.firstChild.append(n);if(x.qty!=null){b.textContent="= "+x.qty.toLocaleString();d.firstChild.append(b)}});
     const qt=x=>x.qty==null?x.name:x.name+" = "+x.qty.toLocaleString();

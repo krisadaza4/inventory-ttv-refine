@@ -5,19 +5,94 @@ export const MAX_COLS = 60
 export const MAX_LEVELS = 12
 export const DEFAULT_ZONE = { cols: 12, levels: 6 }
 
-// สีที่เลือกเองได้ (hue) + เทา ค่า null = สีอัตโนมัติตามชื่อสินค้า
-export const CELL_COLORS = [
-  { value: '0', label: 'แดง' },
-  { value: '25', label: 'ส้ม' },
-  { value: '50', label: 'เหลือง' },
-  { value: '95', label: 'เขียว' },
-  { value: '170', label: 'เขียวน้ำทะเล' },
-  { value: '200', label: 'ฟ้า' },
-  { value: '230', label: 'น้ำเงิน' },
-  { value: '270', label: 'ม่วง' },
-  { value: '320', label: 'ชมพู' },
-  { value: 'gray', label: 'เทา' },
+// สีช่อง (rack_cells.color)
+//   null    = อัตโนมัติ: ช่องที่มีสินค้าได้สีตามรหัสสินค้าตัวแรก ช่องว่างไม่มีสี
+//   'none'  = ไม่มีสี (ใส) แม้มีสินค้า
+//   '#rrggbb' = สีที่เลือกจากจาน
+//   '0'..'359', 'gray' = ค่าแบบเดิม (ยังอ่านได้)
+// สีเป็นค่าคงที่ ไม่เปลี่ยนตามโหมดสว่าง/มืด
+export const NO_COLOR = 'none'
+
+const SHADES = [
+  ['แดง', '#fecaca', '#ef4444', '#b91c1c'],
+  ['ส้ม', '#fed7aa', '#f97316', '#c2410c'],
+  ['เหลือง', '#fef08a', '#facc15', '#a16207'],
+  ['เขียวมะนาว', '#d9f99d', '#84cc16', '#4d7c0f'],
+  ['เขียว', '#bbf7d0', '#22c55e', '#15803d'],
+  ['เขียวน้ำทะเล', '#99f6e4', '#14b8a6', '#0f766e'],
+  ['ฟ้า', '#bae6fd', '#0ea5e9', '#0369a1'],
+  ['น้ำเงิน', '#bfdbfe', '#3b82f6', '#1d4ed8'],
+  ['ม่วง', '#e9d5ff', '#a855f7', '#7e22ce'],
+  ['ชมพู', '#fbcfe8', '#ec4899', '#be185d'],
 ]
+
+// จานสี: แถวละโทน (อ่อน / สด / เข้ม) + สีกลาง
+export const CELL_COLOR_ROWS = [
+  SHADES.map(([name, light]) => ({ value: light, label: `${name}อ่อน` })),
+  SHADES.map(([name, , mid]) => ({ value: mid, label: name })),
+  SHADES.map(([name, , , dark]) => ({ value: dark, label: `${name}เข้ม` })),
+  [
+    { value: '#ffffff', label: 'ขาว' },
+    { value: '#e5e7eb', label: 'เทาอ่อน' },
+    { value: '#9ca3af', label: 'เทา' },
+    { value: '#4b5563', label: 'เทาเข้ม' },
+    { value: '#1f2937', label: 'ดำ' },
+    { value: '#e7c9a9', label: 'น้ำตาลอ่อน' },
+    { value: '#a0703f', label: 'น้ำตาล' },
+    { value: '#6b4423', label: 'น้ำตาลเข้ม' },
+  ],
+]
+export const CELL_COLORS = CELL_COLOR_ROWS.flat()
+
+const HEX = /^#[0-9a-f]{6}$/
+
+export function isValidCellColor(value) {
+  if (value === null || value === NO_COLOR || value === 'gray') return true
+  if (HEX.test(value)) return true
+  const n = Number(value)
+  return /^[0-9]{1,3}$/.test(String(value)) && n < 360
+}
+
+export function hslToHex(h, s, l) {
+  const sat = s / 100
+  const light = l / 100
+  const a = sat * Math.min(light, 1 - light)
+  const f = (n) => {
+    const k = (n + h / 30) % 12
+    const v = light - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))
+    return Math.round(v * 255).toString(16).padStart(2, '0')
+  }
+  return `#${f(0)}${f(8)}${f(4)}`
+}
+
+// สีตัวอักษรที่อ่านง่ายบนพื้นสีนั้น
+export function textOn(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const lin = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+  const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+  return lum > 0.36 ? '#111827' : '#ffffff'
+}
+
+// ผสมกับสีขาว (ใช้ตอนพิมพ์ ประหยัดหมึก) amount 0..1 = สัดส่วนสีขาว
+export function lighten(hex, amount) {
+  const mix = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16)
+    return Math.round(c + (255 - c) * amount).toString(16).padStart(2, '0')
+  })
+  return `#${mix.join('')}`
+}
+
+// สีพื้นช่องแบบ hex หรือ null (ไม่มีสี)
+// firstSku = รหัสสินค้าตัวแรกในช่อง (ไม่มีสินค้า = null)
+export function cellFill(cell, firstSku) {
+  const color = cell?.color ?? null
+  if (color === NO_COLOR) return null
+  if (color && HEX.test(color)) return color
+  if (color === 'gray') return '#9ca3af'
+  if (color !== null && color !== '' && Number.isInteger(Number(color))) return hslToHex(Number(color) % 360, 70, 72)
+  if (firstSku) return hslToHex(cellHue(firstSku), 65, 78)
+  return null
+}
 
 const pad2 = (n) => String(n).padStart(2, '0')
 
@@ -244,6 +319,8 @@ const sameZoneShape = (a, b) => a.cols === b.cols && a.levels === b.levels && a.
 
 const legacyColor = (value) => {
   if (value === 'g') return 'gray'
+  if (value === 'n') return NO_COLOR
+  if (typeof value === 'string' && HEX.test(value.toLowerCase())) return value.toLowerCase()
   const n = Number(value)
   return Number.isInteger(n) && n >= 0 && n < 360 ? String(n) : null
 }

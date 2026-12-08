@@ -26,7 +26,7 @@ describe('สีต่อช่อง', () => {
     const colors = cellColors(COLOR_MODE.PRODUCT, args)
     expect([...colors.keys()].sort()).toEqual(['B-01-1', 'B-01-2', 'B-02-2'])
     expect(colors.get('B-01-1').filled).toBe(true)
-    expect(colors.get('B-01-1').color).toMatch(/^hsl\(/)
+    expect(colors.get('B-01-1').color).toMatch(/^#[0-9a-f]{6}$/)
   })
 
   it('สต็อกต่ำ: หมด / ถึงจุดสั่งซื้อ / ปกติ', () => {

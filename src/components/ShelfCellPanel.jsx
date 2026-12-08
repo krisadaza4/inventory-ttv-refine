@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatQuantity } from '../lib/numberFormat.js'
-import { CELL_COLORS, formatCellCode, parseCellCode, parsePlacementQty } from '../lib/shelf.js'
+import { CELL_COLOR_ROWS, NO_COLOR, formatCellCode, parseCellCode, parsePlacementQty } from '../lib/shelf.js'
 import { searchProducts } from '../lib/stockRules.js'
 import ProductThumb from './ProductThumb.jsx'
 
@@ -178,7 +178,8 @@ function AddProduct({ products, existingIds, busy, onAdd }) {
 // ตั้งค่าช่อง (โหมดแก้ผัง): ชื่อช่อง สี ลบ/คืนช่อง
 function CellSettings({ code, cell, hasProducts, busy, onSaveCell }) {
   const [label, setLabel] = useState(cell?.label ?? '')
-  const base = { label: cell?.label ?? '', color: cell?.color ?? null, removed: cell?.removed ?? false }
+  const color = cell?.color ?? null
+  const base = { label: cell?.label ?? '', color, removed: cell?.removed ?? false }
   return (
     <div className="shelf-settings">
       <form
@@ -197,27 +198,47 @@ function CellSettings({ code, cell, hasProducts, busy, onSaveCell }) {
         </button>
       </form>
       <div className="shelf-colors" role="group" aria-label="สีช่อง">
-        <button
-          type="button"
-          className="shelf-swatch auto"
-          title="อัตโนมัติตามสินค้า"
-          aria-label="สีอัตโนมัติตามสินค้า"
-          aria-pressed={!cell?.color}
-          disabled={busy}
-          onClick={() => onSaveCell({ ...base, color: null })}
-        />
-        {CELL_COLORS.map((c) => (
+        <span className="shelf-colors-title">สีช่อง</span>
+        <div className="shelf-color-modes">
           <button
-            key={c.value}
             type="button"
-            className="shelf-swatch"
-            style={c.value === 'gray' ? { '--shelf-h': 0, '--shelf-s': '0%' } : { '--shelf-h': Number(c.value) }}
-            title={c.label}
-            aria-label={`สี${c.label}`}
-            aria-pressed={cell?.color === c.value}
+            className="btn sm shelf-color-mode"
+            title="ช่องที่มีสินค้าได้สีตามรหัสสินค้า ช่องว่างไม่มีสี"
+            aria-pressed={!color}
             disabled={busy}
-            onClick={() => onSaveCell({ ...base, color: c.value })}
-          />
+            onClick={() => onSaveCell({ ...base, color: null })}
+          >
+            <span className="shelf-swatch auto" aria-hidden="true" />
+            อัตโนมัติ
+          </button>
+          <button
+            type="button"
+            className="btn sm shelf-color-mode"
+            title="ไม่ใส่สีพื้น แม้มีสินค้า"
+            aria-pressed={color === NO_COLOR}
+            disabled={busy}
+            onClick={() => onSaveCell({ ...base, color: NO_COLOR })}
+          >
+            <span className="shelf-swatch none" aria-hidden="true" />
+            ไม่มีสี
+          </button>
+        </div>
+        {CELL_COLOR_ROWS.map((row, i) => (
+          <div key={i} className="shelf-color-row">
+            {row.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                className="shelf-swatch"
+                style={{ '--swatch': c.value }}
+                title={c.label}
+                aria-label={`สี${c.label}`}
+                aria-pressed={color === c.value}
+                disabled={busy}
+                onClick={() => onSaveCell({ ...base, color: c.value })}
+              />
+            ))}
+          </div>
         ))}
       </div>
       <button

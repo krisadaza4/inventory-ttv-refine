@@ -3233,16 +3233,12 @@ td.col-stock.stock-out b {
 
 /* ===== ผังชั้นวาง (ShelfMapPage) ===== */
 :root {
-  --shelf-l: 88%;
-  --shelf-sat: 60%;
   --shelf-tag: #fff3a3;
   --shelf-tag-text: #3d3300;
   --shelf-hl: #ea580c;
 }
 
 :root[data-theme='dark'] {
-  --shelf-l: 27%;
-  --shelf-sat: 38%;
   --shelf-tag: #4a4214;
   --shelf-tag-text: #f5e9a8;
   --shelf-hl: #fb923c;
@@ -3345,8 +3341,10 @@ td.col-stock.stock-out b {
   outline-offset: 1px;
 }
 
+/* สีช่องเป็นค่าคงที่ (ShelfGrid คำนวณสีพื้น/ตัวอักษร) ไม่เปลี่ยนตามธีม */
 .shelf-cell.toned .shelf-body {
-  background: hsl(var(--shelf-h) var(--shelf-s, var(--shelf-sat)) var(--shelf-l));
+  background: var(--shelf-bg);
+  color: var(--shelf-fg);
 }
 
 .shelf-body {
@@ -3519,22 +3517,63 @@ td.col-stock.stock-out b {
 
 .shelf-colors {
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.shelf-colors-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.shelf-color-modes {
+  display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
+.shelf-color-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.shelf-color-mode[aria-pressed='true'] {
+  outline: 3px solid var(--shelf-hl);
+  outline-offset: 1px;
+}
+
+.shelf-color-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
 .shelf-swatch {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  border: 1px solid var(--border);
+  border: 1px solid rgb(127 127 127 / 0.45);
   border-radius: 6px;
-  background: hsl(var(--shelf-h) var(--shelf-s, 70%) 62%);
+  background: var(--swatch);
   cursor: pointer;
+  flex: none;
 }
 
 .shelf-swatch.auto {
-  background: repeating-linear-gradient(45deg, #c4c4c4 0 4px, #fff 4px 8px);
+  background: linear-gradient(135deg, #f87171, #facc15, #4ade80, #60a5fa);
+}
+
+.shelf-swatch.none {
+  background: linear-gradient(135deg, #fff 44%, #ef4444 44% 56%, #fff 56%);
+}
+
+.shelf-color-mode .shelf-swatch {
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
 }
 
 .shelf-swatch[aria-pressed='true'] {

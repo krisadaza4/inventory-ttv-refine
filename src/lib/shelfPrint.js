@@ -2,7 +2,7 @@
 // เรียงซ้าย-ขวาเหมือนผัง 2D ในแอป (ยืนในทางเดินหันหน้าเข้าแร็ค) ในช่องแสดงสินค้าครบทุกรายการ
 import { formatThaiDateTime } from './dateFormat.js'
 import { formatQuantity } from './numberFormat.js'
-import { cellHue, formatCellCode } from './shelf.js'
+import { cellFill, formatCellCode, lighten } from './shelf.js'
 import { aisleViewReversed } from './shelf3d.js'
 
 const escapeHtml = (text) =>
@@ -34,11 +34,10 @@ export function printColumns(zone, from, to) {
   })
 }
 
+// ตอนพิมพ์ใช้สีเดียวกับในแอปแต่อ่อนลง (ตัวอักษรดำอ่านได้ ประหยัดหมึก)
 const cellTint = (cell, firstSku) => {
-  if (cell?.color === 'gray') return 'hsl(0 0% 90%)'
-  if (cell?.color) return `hsl(${Number(cell.color)} 70% 90%)`
-  if (firstSku) return `hsl(${cellHue(firstSku)} 70% 92%)`
-  return null
+  const fill = cellFill(cell, firstSku)
+  return fill ? lighten(fill, 0.6) : null
 }
 
 function cellHtml(zone, col, level, { cellMap, byCell, productMap }) {

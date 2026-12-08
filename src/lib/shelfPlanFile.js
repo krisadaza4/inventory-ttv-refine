@@ -1,14 +1,16 @@
 // ดาวน์โหลดผังชั้นวางเป็นไฟล์ shelf-plan.html เปิดดู/แก้ในเบราว์เซอร์ได้โดยไม่ต้องเข้าแอป
 // แม่แบบอยู่ที่ src/assets/shelf-plan-template.html แอปเติมข้อมูลแทน SNAPSHOT_MARKER
 import { formatThaiDateTime } from './dateFormat.js'
-import { cellKey } from './shelf.js'
+import { CELL_COLORS, NO_COLOR, cellKey } from './shelf.js'
 import { aisleViewReversed } from './shelf3d.js'
 
 export const SNAPSHOT_MARKER = '/*SHELF_SNAPSHOT*/null'
 
-// สีในแอป ('0'..'359' หรือ 'gray') → ค่าในไฟล์ (เลข hue หรือ 'g')
+// สีในแอป → ค่าในไฟล์: '#rrggbb' คงเดิม, 'none' → 'n', 'gray' → 'g', '0'..'359' → เลข hue
 const fileColor = (color) => {
   if (color === 'gray') return 'g'
+  if (color === NO_COLOR) return 'n'
+  if (typeof color === 'string' && color.startsWith('#')) return color
   const n = Number(color)
   return color !== null && color !== '' && Number.isInteger(n) ? n : undefined
 }
@@ -49,7 +51,8 @@ export function shelfPlanSnapshot({ zones, cells, placements, productMap, now = 
     ;(data[key] ??= []).push({ name, qty: p.qty ?? null })
   }
 
-  return { id: now.toISOString(), date: formatThaiDateTime(now), cfg, labels, colors, data }
+  const palette = CELL_COLORS.map((c) => [c.value, c.label])
+  return { id: now.toISOString(), date: formatThaiDateTime(now), cfg, labels, colors, palette, data }
 }
 
 // JSON ที่ฝังใน <script> ได้ปลอดภัย (กัน </script> และตัวขึ้นบรรทัดที่ JS เก่าอ่านไม่ได้)
