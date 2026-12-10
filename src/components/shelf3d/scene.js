@@ -461,13 +461,16 @@ export class WarehouseScene {
     this.requestRender()
   }
 
-  // ขนาดจริงตามไฟล์ ด้านหน้าโมเดล = +z ของไฟล์ (Blender -Y) หมุนให้หันไปทาง headingDeg (0 = ขวา/ตะวันออก ในมุมบน)
+  // ย่อ/ขยายให้ฐานโมเดลพอดีสี่เหลี่ยม (w, d) โดยไม่บิดสัดส่วน ด้านหน้าโมเดล = +z ของไฟล์ (Blender -Y)
+  // หมุนให้หันไปทาง headingDeg (0 = ขวา/ตะวันออก ในมุมบน)
   placeModel(group, f, cx, cz, baseY) {
     loadModel(f.asset)
       .then((source) => {
         if (this.featureGroup !== group || this.disposed) return
         const model = source.clone()
         model.rotation.y = ((f.headingDeg + 90) * Math.PI) / 180
+        const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3())
+        if (size.x > 0 && size.z > 0) model.scale.setScalar(Math.min(f.w / size.x, f.d / size.z))
         const box = new THREE.Box3().setFromObject(model)
         const center = box.getCenter(new THREE.Vector3())
         model.position.set(cx - center.x, baseY - box.min.y, cz - center.z)
