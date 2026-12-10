@@ -191,3 +191,52 @@ export function moveZone(placement, { dx = 0, dz = 0, turn = 0 } = {}) {
     rotationDeg: normalizeRotation(placement.rotation + turn),
   }
 }
+
+// เส้นทางเดินจากแถบทางเดิน (kind = 'path') แต่ละแถบ = เส้นกลางตามแนวยาว จุดตัด/ปลายที่ใกล้กันรวมเป็นจุดเดียว
+// คืน { nodes: [{ x, z }], links: [[i, j], ...] } (links เรียงจุด i < j ไม่ซ้ำ) ใช้ให้คนเดินสุ่มไปตามทางเดิน
+export function pathGraph(features, merge = 0.75) {
+  const segs = features
+    .filter((f) => f.kind === 'path' && f.w > 0 && f.d > 0)
+    .map((f) =>
+      f.w >= f.d
+        ? { horizontal: true, at: f.z + f.d / 2, from: f.x, to: f.x + f.w, half: f.d / 2 }
+        : { horizontal: false, at: f.x + f.w / 2, from: f.z, to: f.z + f.d, half: f.w / 2 },
+    )
+  const nodes = []
+  const nodeAt = (x, z) => {
+    const found = nodes.findIndex((n) => Math.hypot(n.x - x, n.z - z) <= merge)
+    if (found >= 0) return found
+    nodes.push({ x, z })
+    return nodes.length - 1
+  }
+  const stops = segs.map((s) => [s.from, s.to])
+  for (let i = 0; i < segs.length; i += 1) {
+    for (let j = 0; j < segs.length; j += 1) {
+      const h = segs[i]
+      const v = segs[j]
+      if (!h.horizontal || v.horizontal) continue
+      if (v.at < h.from - v.half || v.at > h.to + v.half || h.at < v.from - h.half || h.at > v.to + h.half) continue
+      stops[i].push(Math.min(h.to, Math.max(h.from, v.at)))
+      stops[j].push(Math.min(v.to, Math.max(v.from, h.at)))
+    }
+  }
+  const links = new Set()
+  segs.forEach((s, i) => {
+    const ids = [...new Set(stops[i])]
+      .sort((a, b) => a - b)
+      .map((t) => (s.horizontal ? nodeAt(t, s.at) : nodeAt(s.at, t)))
+    for (let k = 1; k < ids.length; k += 1) {
+      const [a, b] = [ids[k - 1], ids[k]].sort((p, q) => p - q)
+      if (a !== b) links.add(`${a}-${b}`)
+    }
+  })
+  return { nodes, links: [...links].map((key) => key.split('-').map(Number)) }
+}
+
+// จุดถัดไปแบบสุ่ม ไม่ย้อนกลับทางเดิมถ้ามีทางอื่น (rand = 0..1 ส่งเข้ามาเพื่อทดสอบได้)
+export function nextNode(graph, at, from, rand = Math.random()) {
+  const next = graph.links.filter(([a, b]) => a === at || b === at).map(([a, b]) => (a === at ? b : a))
+  if (!next.length) return at
+  const forward = next.length > 1 ? next.filter((n) => n !== from) : next
+  return forward[Math.min(forward.length - 1, Math.floor(rand * forward.length))]
+}

@@ -6,6 +6,8 @@ import {
   floorPlan,
   frontDirection,
   moveZone,
+  nextNode,
+  pathGraph,
   overlappingZones,
   columnOffsets,
   postOffsets,
@@ -124,5 +126,49 @@ describe('แปลนโกดัง', () => {
   it('ย้าย/หมุนแล้วปัดทีละครึ่งเมตร', () => {
     expect(moveZone({ x: 0.2, z: 1, rotation: 270 }, { dx: 0.5, turn: 90 })).toEqual({ floorX: 0.5, floorY: 1, rotationDeg: 0 })
     expect(moveZone({ x: 0, z: 0, rotation: 0 }, { dz: -0.5, turn: -90 })).toEqual({ floorX: 0, floorY: -0.5, rotationDeg: 270 })
+  })
+})
+
+describe('เส้นทางเดินของคน', () => {
+  const path = (x, z, w, d) => ({ kind: 'path', x, z, w, d })
+
+  it('ทางเดินรูปตัว T มีจุดตัดและปลาย 3 ด้าน', () => {
+    const graph = pathGraph([path(0, 0, 10, 1.2), path(4.4, 0, 1.2, 8), { kind: 'block', x: 0, z: 0, w: 1, d: 1 }])
+    expect(graph.nodes).toEqual([
+      { x: 0, z: 0.6 },
+      { x: 5, z: 0.6 },
+      { x: 10, z: 0.6 },
+      { x: 5, z: 8 },
+    ])
+    expect(graph.links).toEqual([
+      [0, 1],
+      [1, 2],
+      [1, 3],
+    ])
+  })
+
+  it('ปลายทางเดินที่ยื่นเลยจุดตัดไม่ถึงครึ่งความกว้าง รวมเป็นจุดเดียวกับจุดตัด', () => {
+    const graph = pathGraph([path(0, 2, 10, 1.2), path(9, 2, 1.2, 6)])
+    expect(graph.nodes).toEqual([
+      { x: 0, z: 2.6 },
+      { x: 9.6, z: 2.6 },
+      { x: 9.6, z: 8 },
+    ])
+    expect(graph.links).toEqual([
+      [0, 1],
+      [1, 2],
+    ])
+  })
+
+  it('ไม่มีทางเดิน = ไม่มีเส้นทาง', () => {
+    expect(pathGraph([])).toEqual({ nodes: [], links: [] })
+  })
+
+  it('สุ่มทางถัดไปโดยไม่ย้อนกลับ ยกเว้นทางตัน', () => {
+    const graph = { nodes: [], links: [[0, 1], [1, 2], [1, 3]] }
+    expect(nextNode(graph, 1, 0, 0)).toBe(2)
+    expect(nextNode(graph, 1, 0, 0.99)).toBe(3)
+    expect(nextNode(graph, 2, 1, 0.5)).toBe(1)
+    expect(nextNode(graph, 5, null, 0.5)).toBe(5)
   })
 })
