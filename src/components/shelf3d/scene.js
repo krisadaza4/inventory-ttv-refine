@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { formatCellCode } from '../../lib/shelf.js'
 import {
   BAY,
@@ -56,6 +57,21 @@ const BEAM = { h: 0.125, t: 0.05 }
 const DECK = 0.03
 const SIGN = { w: 0.9, h: 0.32, t: 0.02, rod: 0.025, px: 256, py: 96, perRow: 4 }
 const FEATURE = { pathY: 0.01, arrowY: 0.015, blockH: 0.3 }
+// โมเดล 3D บนพื้น (public/models/<asset>.glb) โหลดครั้งเดียวต่อไฟล์ แล้ว clone ไปวาง
+const modelCache = new Map()
+function loadModel(asset) {
+  if (!modelCache.has(asset)) {
+    const url = `${import.meta.env.BASE_URL}models/${asset}.glb`
+    const task = new GLTFLoader().loadAsync(url).then((gltf) => gltf.scene)
+    task.catch(() => modelCache.delete(asset)) // โหลดไม่ได้ (เช่น ออฟไลน์) ลองใหม่ครั้งหน้า
+    modelCache.set(asset, task)
+  }
+  return modelCache.get(asset)
+}
+
+// อยู่บนพื้นที่อาคารอื่น (กล่องเตี้ย) = ยกขึ้นไปวางบนกล่อง
+const onBlock = (features, cx, cz) => features.some((b) => b.kind === 'block' && cx >= b.x && cx <= b.x + b.w && cz >= b.z && cz <= b.z + b.d)
+
 const CLICK_SLOP = 6 // px: เลื่อนเมาส์เกินนี้ถือว่าหมุนกล้อง ไม่ใช่คลิก
 const FLY_MS = 550
 
@@ -376,6 +392,8 @@ export class WarehouseScene {
         mesh.scale.set(f.w, FEATURE.blockH, f.d)
         mesh.position.set(cx, FEATURE.blockH / 2, cz)
         group.add(mesh)
+      } else if (f.kind === 'model' && f.asset) {
+        this.placeModel(group, f, cx, cz, onBlock(features, cx, cz) ? FEATURE.blockH : 0)
       } else continue
       if (!f.label) continue
       const tag = label('shelf3d-label feature', f.label)
@@ -396,6 +414,25 @@ export class WarehouseScene {
       this.fitFloor(this.bounds)
     }
     this.requestRender()
+  }
+
+  // ขนาดจริงตามไฟล์ ด้านหน้าโมเดล = +z ของไฟล์ (Blender -Y) หมุนให้หันไปทาง headingDeg (0 = ขวา/ตะวันออก ในมุมบน)
+  placeModel(group, f, cx, cz, baseY) {
+    loadModel(f.asset)
+      .then((source) => {
+        if (this.featureGroup !== group || this.disposed) return
+        const model = source.clone()
+        model.rotation.y = ((f.headingDeg + 90) * Math.PI) / 180
+        const box = new THREE.Box3().setFromObject(model)
+        const center = box.getCenter(new THREE.Vector3())
+        model.position.set(cx - center.x, baseY - box.min.y, cz - center.z)
+        model.traverse((obj) => {
+          if (obj.isMesh) obj.raycast = () => {} // คลิกทะลุไปที่ช่องแร็ค
+        })
+        group.add(model)
+        this.requestRender()
+      })
+      .catch(() => {})
   }
 
   clearFeatures() {

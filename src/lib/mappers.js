@@ -145,7 +145,7 @@ export function toRackZoneRow(zone) {
 }
 
 // ของบนพื้นโกดังในมุมมอง 3D (supabase/migration_shelf_floor.sql): ทางเดิน/ทางเข้า/อาคารอื่น เป็นสี่เหลี่ยม (x, z) = มุมซ้ายบน
-export const FLOOR_FEATURE_COLUMNS = 'id, kind, x, z, w, d, heading_deg, label, sort_order'
+export const FLOOR_FEATURE_COLUMNS = 'id, kind, x, z, w, d, heading_deg, label, asset, sort_order'
 
 export function toFloorFeature(row) {
   return {
@@ -157,6 +157,7 @@ export function toFloorFeature(row) {
     d: Number(row.d),
     headingDeg: Number(row.heading_deg ?? 0),
     label: row.label ?? '',
+    asset: row.asset ?? null,
   }
 }
 
