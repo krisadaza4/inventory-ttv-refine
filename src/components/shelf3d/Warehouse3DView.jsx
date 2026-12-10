@@ -231,7 +231,10 @@ export default function Warehouse3DView({
       )}
 
       <div ref={containerRef} className="shelf3d" />
-      <p className="hint">ลากเพื่อหมุน · สองนิ้ว/ล้อเมาส์เพื่อซูม · คลิกขวาหรือลากสองนิ้วเพื่อเลื่อน · คลิกช่องเพื่อดูสินค้า</p>
+      <p className="hint">
+        ลากเพื่อหมุน · สองนิ้ว/ล้อเมาส์เพื่อซูม · คลิกขวาหรือลากสองนิ้วเพื่อเลื่อน · คลิกช่องเพื่อดูสินค้า · แกนมุมซ้ายล่าง:{' '}
+        <b className="axis-x">X</b> ไปทางทางเข้า (ตะวันออก) · <b className="axis-y">Y</b> ไปทางแถว A (ใต้) · <b className="axis-z">Z</b> ขึ้นบน
+      </p>
     </div>
   )
 }

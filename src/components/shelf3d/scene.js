@@ -116,6 +116,49 @@ function signCenterY(zone, top) {
 }
 const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 
+// แกน X Y Z มุมซ้ายล่างแบบ Blender หมุนตามกล้อง (ตรงกับค่า x / y ของตำแหน่งโซนในโหมดแก้ผัง)
+// X แดง = +x โลก (ตะวันออก ไปทางทางเข้า) · Y เขียว = +z โลก (ใต้ ไปทางแถว A) · Z น้ำเงิน = ขึ้นบน
+const GIZMO = { px: 128, margin: 8 }
+function axisGizmo(disposables) {
+  const scene = new THREE.Scene()
+  const shaft = new THREE.CylinderGeometry(0.05, 0.05, 0.8, 8)
+  shaft.translate(0, 0.4, 0)
+  disposables.push(shaft)
+  const axes = [
+    { name: 'X', color: '#e5484d', dir: new THREE.Vector3(1, 0, 0) },
+    { name: 'Y', color: '#46a758', dir: new THREE.Vector3(0, 0, 1) },
+    { name: 'Z', color: '#3e8ef7', dir: new THREE.Vector3(0, 1, 0) },
+  ]
+  for (const a of axes) {
+    const material = new THREE.MeshBasicMaterial({ color: a.color })
+    const line = new THREE.Mesh(shaft, material)
+    line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.dir)
+    scene.add(line)
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 64
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = a.color
+    ctx.beginPath()
+    ctx.arc(32, 32, 30, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 38px sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(a.name, 32, 34)
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    const spriteMaterial = new THREE.SpriteMaterial({ map: texture, depthTest: false })
+    const tip = new THREE.Sprite(spriteMaterial)
+    tip.scale.setScalar(0.55)
+    tip.position.copy(a.dir).multiplyScalar(1.02)
+    scene.add(tip)
+    disposables.push(material, texture, spriteMaterial)
+  }
+  const camera = new THREE.OrthographicCamera(-1.45, 1.45, 1.45, -1.45, 0.1, 10)
+  return { scene, camera }
+}
+
 function label(className, text) {
   const div = document.createElement('div')
   div.className = className
@@ -181,6 +224,8 @@ export class WarehouseScene {
     this.plane = floorPlane()
     this.arrow = floorArrow()
     this.disposables.push(this.box, this.plane, this.arrow)
+
+    this.gizmo = axisGizmo(this.disposables)
 
     this.selection = new THREE.LineSegments(new THREE.EdgesGeometry(this.box), this.materials.select)
     this.disposables.push(this.selection.geometry)
@@ -782,6 +827,24 @@ export class WarehouseScene {
     }
     this.renderer.render(this.scene, this.camera)
     this.labels.render(this.scene, this.camera)
+    this.renderGizmo()
+  }
+
+  renderGizmo() {
+    const { scene, camera } = this.gizmo
+    camera.quaternion.copy(this.camera.quaternion)
+    camera.position.set(0, 0, 5).applyQuaternion(this.camera.quaternion)
+    const r = this.renderer
+    const full = r.getSize(new THREE.Vector2())
+    r.autoClear = false
+    r.setScissorTest(true)
+    r.setViewport(GIZMO.margin, GIZMO.margin, GIZMO.px, GIZMO.px)
+    r.setScissor(GIZMO.margin, GIZMO.margin, GIZMO.px, GIZMO.px)
+    r.clearDepth()
+    r.render(scene, camera)
+    r.setScissorTest(false)
+    r.setViewport(0, 0, full.x, full.y)
+    r.autoClear = true
   }
 
   dispose() {

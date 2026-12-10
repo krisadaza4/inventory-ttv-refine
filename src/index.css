@@ -3758,6 +3758,18 @@ button.shelf-code:hover {
   border: 1px solid rgba(0, 0, 0, 0.15);
 }
 
+.hint .axis-x {
+  color: #e5484d;
+}
+
+.hint .axis-y {
+  color: #46a758;
+}
+
+.hint .axis-z {
+  color: #3e8ef7;
+}
+
 .shelf3d-legend i.shelf3d-path-key {
   background: #c3cbd3;
 }
