@@ -28,8 +28,12 @@ describe('สิทธิ์เปิดหน้าจัดการผู้�
     expect(canEditTarget('staff', 'staff')).toBe(false)
   })
 
-  it('manager ตั้งบทบาท admin ไม่ได้', () => {
+  it('manager (MD) ตั้งบทบาท admin ไม่ได้ แต่เลือกทุกแผนกได้', () => {
     expect(assignableRoles('manager')).not.toContain('admin')
+    for (const dept of ['hr', 'sales', 'purchasing', 'production', 'maintenance', 'marketing', 'accounting']) {
+      expect(assignableRoles('manager')).toContain(dept)
+      expect(checkCreate('manager', { ...okCreate, role: dept })).toBeNull()
+    }
     expect(assignableRoles('admin')).toContain('admin')
     expect(assignableRoles('staff')).toEqual([])
   })

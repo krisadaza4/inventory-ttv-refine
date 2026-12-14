@@ -17,7 +17,7 @@ import ProductDialog from './ProductDialog.jsx'
 
 const roleName = (role) => (role ? ROLE_LABEL[role] ?? role : 'ยังไม่กำหนด')
 
-// หน้าจัดการผู้ใช้ (admin / manager): รายชื่อบัญชี เพิ่ม แก้ไข ระงับ และประวัติการแก้
+// หน้าจัดการผู้ใช้ (admin / กรรมการผู้จัดการ): รายชื่อบัญชี เพิ่ม แก้ไข ระงับ และประวัติการแก้
 // สิทธิ์จริงตรวจที่ Edge Function manage-users หน้านี้แค่ซ่อนปุ่มที่ทำไม่ได้
 export default function UsersPage({ profile, userId, repository }) {
   const [users, setUsers] = useState([])

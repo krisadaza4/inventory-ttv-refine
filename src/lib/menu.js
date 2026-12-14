@@ -34,7 +34,7 @@ const MENU = [
 ]
 
 // recordOnly = หน้าที่ใช้บันทึกรายการ (ดูอย่างเดียวไม่เห็น) adjustOnly = หน้าปรับยอด (admin / Store/QC)
-// manageOnly = จัดการสินค้า (admin / Store/QC) usersOnly = จัดการผู้ใช้ (admin / Manager) กลุ่มที่ไม่เหลือหน้าไม่แสดง
+// manageOnly = จัดการสินค้า (admin / Store/QC) usersOnly = จัดการผู้ใช้ (admin / กรรมการผู้จัดการ) กลุ่มที่ไม่เหลือหน้าไม่แสดง
 const allowedFor = (role) => (item) =>
   (!item.recordOnly || canRecordMovements(role)) &&
   (!item.adjustOnly || canAdjust(role)) &&

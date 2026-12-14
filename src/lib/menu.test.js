@@ -17,14 +17,16 @@ describe('getMenu', () => {
     expect(pagesOf(getMenu(ROLE.STORE_QC))).toEqual(pagesOf(getMenu(ROLE.ADMIN)).filter((p) => p !== PAGE.USERS))
   })
 
-  it('Manager ดูอย่างเดียว + จัดการผู้ใช้ ไม่เห็นหน้ารับเข้า/เบิกออกและจัดการสินค้า', () => {
+  it('กรรมการผู้จัดการ (MD) ดูอย่างเดียว + จัดการผู้ใช้ ไม่เห็นหน้ารับเข้า/เบิกออกและจัดการสินค้า', () => {
     const menu = getMenu(ROLE.MANAGER)
     expect(menu.map((group) => group.label)).toEqual(['งานประจำวัน', 'ผู้ดูแล'])
     expect(pagesOf(menu)).toEqual([PAGE.PRODUCTS, PAGE.SHELF, PAGE.HISTORY, PAGE.SALES, PAGE.USERS])
   })
 
-  it('Marketing / บัญชี ดูอย่างเดียว ไม่เห็นกลุ่มผู้ดูแล', () => {
-    for (const role of [ROLE.MARKETING, ROLE.ACCOUNTING]) {
+  it('ทุกแผนก (การตลาด บัญชี บุคคล ขาย จัดซื้อ ผลิต ซ่อมบำรุง) ดูอย่างเดียว ไม่เห็นกลุ่มผู้ดูแล', () => {
+    for (const role of [
+      ROLE.MARKETING, ROLE.ACCOUNTING, ROLE.HR, ROLE.SALES, ROLE.PURCHASING, ROLE.PRODUCTION, ROLE.MAINTENANCE,
+    ]) {
       const menu = getMenu(role)
       expect(menu.map((group) => group.label)).toEqual(['งานประจำวัน'])
       expect(pagesOf(menu)).toEqual([PAGE.PRODUCTS, PAGE.SHELF, PAGE.HISTORY, PAGE.SALES])

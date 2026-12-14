@@ -27,7 +27,7 @@ function ShelfLocation({ product, placements, onOpenShelf }) {
 }
 
 // ตารางสินค้าคงคลัง (เรียงมาแล้วจากหน้าที่เรียกใช้ กดหัวคอลัมน์เพื่อเปลี่ยนการเรียง) hide-sm = ซ่อนบนมือถือ
-// onMove ไม่ส่งมา = ดูอย่างเดียว (Manager / Marketing) ไม่แสดงปุ่มรับเข้า/เบิกออก
+// onMove ไม่ส่งมา = ดูอย่างเดียว (MD และแผนกต่าง ๆ) ไม่แสดงปุ่มรับเข้า/เบิกออก
 // placementsByProduct (ไม่ส่ง = ไม่แสดง) = ตำแหน่งในผังชั้นวาง กดแล้ว onOpenShelf เปิดผังที่ช่องนั้น
 export default function ProductTable({ products, imageUrls, onMove, sort, onSort, placementsByProduct, onOpenShelf }) {
   const head = { sort, onSort }

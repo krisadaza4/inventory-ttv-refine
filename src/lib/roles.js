@@ -3,9 +3,16 @@ export const ROLE = {
   ADMIN: 'admin', // Developer (เดิมเรียกเจ้าของร้าน): ทำได้ทุกอย่าง
   STORE_QC: 'store_qc', // Store/QC: ทำได้ทุกอย่างในแอป (เท่า admin)
   STAFF: 'staff', // พนักงาน (บัญชีเดิม): รับเข้า เบิกออก ส่งซ่อม ซ่อมเสร็จ
-  MANAGER: 'manager', // ดูข้อมูลอย่างเดียว + จัดการบัญชีผู้ใช้ (ยกเว้นบัญชี Developer)
+  // กรรมการผู้จัดการ (MD) ค่าในฐานข้อมูลยังเป็น 'manager': ดูข้อมูลอย่างเดียว + จัดการบัญชีผู้ใช้ (ยกเว้นบัญชี Developer)
+  MANAGER: 'manager',
   MARKETING: 'marketing', // ดูอย่างเดียว
   ACCOUNTING: 'accounting', // แผนกบัญชี: ดูอย่างเดียว
+  // แผนกที่เพิ่ม 2026-12-14 (supabase/migration_departments.sql) ดูอย่างเดียวทั้งหมด ของเข้า-ออกคลังผ่าน Store/QC
+  HR: 'hr',
+  SALES: 'sales',
+  PURCHASING: 'purchasing',
+  PRODUCTION: 'production',
+  MAINTENANCE: 'maintenance',
 }
 
 // ชื่อบทบาทที่แสดงบนแถบบน
@@ -13,9 +20,14 @@ export const ROLE_LABEL = {
   [ROLE.ADMIN]: 'Developer',
   [ROLE.STORE_QC]: 'Store/QC',
   [ROLE.STAFF]: 'พนักงาน (staff)',
-  [ROLE.MANAGER]: 'Manager',
-  [ROLE.MARKETING]: 'Marketing',
-  [ROLE.ACCOUNTING]: 'บัญชี',
+  [ROLE.MANAGER]: 'กรรมการผู้จัดการ (MD)',
+  [ROLE.MARKETING]: 'ฝ่ายการตลาด (Marketing)',
+  [ROLE.ACCOUNTING]: 'ฝ่ายบัญชี (Accounting)',
+  [ROLE.HR]: 'ฝ่ายบุคคล (HR)',
+  [ROLE.SALES]: 'ฝ่ายขาย (Sales)',
+  [ROLE.PURCHASING]: 'ฝ่ายจัดซื้อ (Purchasing)',
+  [ROLE.PRODUCTION]: 'ฝ่ายผลิต (Production)',
+  [ROLE.MAINTENANCE]: 'ฝ่ายซ่อมบำรุง (Maintenance)',
 }
 
 // ทำได้ทุกอย่าง: เพิ่ม/แก้ไข/ปิดใช้งานสินค้า นำเข้าไฟล์ ปรับยอด ตัดจำหน่าย

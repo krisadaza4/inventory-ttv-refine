@@ -15,9 +15,10 @@
 --   admin      เจ้าของร้าน / Dev      ทำได้ทุกอย่าง
 --   store_qc   Store/QC               ทำได้ทุกอย่างในแอป (เท่า admin)
 --   staff      พนักงาน (บัญชีเดิม)    รับเข้า เบิกออก ส่งซ่อม ซ่อมเสร็จ
---   manager    Manager                ดูอย่างเดียว
+--   manager    กรรมการผู้จัดการ (MD)   ดูอย่างเดียว + จัดการผู้ใช้
 --   marketing  Marketing              ดูอย่างเดียว
 --   accounting บัญชี                  ดูอย่างเดียว (เพิ่ม 2026-11-17)
+--   hr / sales / purchasing / production / maintenance  แผนกอื่น ดูอย่างเดียว (เพิ่ม 2026-12-14, migration_departments.sql)
 
 -- เพิ่มโปรไฟล์: แผนกละ 3 บัญชี ----------------------------------------------
 insert into public.profiles (id, display_name, role)

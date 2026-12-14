@@ -1,7 +1,21 @@
 // กติกาการจัดการผู้ใช้ (ใช้ทั้งใน Edge Function และหน้าเว็บ ทดสอบด้วย vitest)
 // หน้าเว็บใช้แค่ซ่อนปุ่ม/ตรวจฟอร์ม ตัวตัดสินจริงคือ Edge Function ที่เรียก checkUpdate / checkCreate
 
-export const ROLES = ['admin', 'store_qc', 'staff', 'manager', 'marketing', 'accounting']
+// ต้องตรงกับ profiles_role_valid (supabase/migration_departments.sql) และ ROLE ใน src/lib/roles.js
+// 'manager' = กรรมการผู้จัดการ (MD) แผนกตั้งแต่ marketing ลงไปดูอย่างเดียว
+export const ROLES = [
+  'admin',
+  'store_qc',
+  'staff',
+  'manager',
+  'marketing',
+  'accounting',
+  'hr',
+  'sales',
+  'purchasing',
+  'production',
+  'maintenance',
+]
 // บทบาทที่เปิดหน้าจัดการผู้ใช้ได้
 export const USER_ADMIN_ROLES = ['admin', 'manager']
 
@@ -14,8 +28,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export const RULE_ERROR = {
   FORBIDDEN: 'ไม่มีสิทธิ์จัดการผู้ใช้',
-  ADMIN_TARGET: 'Manager แก้บัญชี Developer ไม่ได้',
-  ADMIN_GRANT: 'Manager ตั้งบทบาท Developer ไม่ได้',
+  ADMIN_TARGET: 'กรรมการผู้จัดการ (MD) แก้บัญชี Developer ไม่ได้',
+  ADMIN_GRANT: 'กรรมการผู้จัดการ (MD) ตั้งบทบาท Developer ไม่ได้',
   SELF_ROLE: 'เปลี่ยนบทบาทของตัวเองไม่ได้',
   SELF_BAN: 'ระงับบัญชีตัวเองไม่ได้',
   INVALID_ROLE: 'บทบาทไม่ถูกต้อง',
