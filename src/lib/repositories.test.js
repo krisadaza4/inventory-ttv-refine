@@ -77,6 +77,7 @@ describe('createRepository', () => {
     const repo = createRepository(fakeClient({ data: [], error: null }))
     expect(Object.keys(repo).sort()).toEqual([
       'addPlacement',
+      'createUser',
       'deleteProducts',
       'deleteZone',
       'getBackupDownloadUrl',
@@ -95,6 +96,7 @@ describe('createRepository', () => {
       'listPlacements',
       'listProducts',
       'listShelfLayout',
+      'listUsers',
       'movementStats',
       'recordMovement',
       'recordMovements',
@@ -113,6 +115,7 @@ describe('createRepository', () => {
       'setReorderPoints',
       'signImageUrls',
       'updatePlacement',
+      'updateUser',
       'uploadLogo',
       'uploadProductImage',
       'upsertMonthlySales',

@@ -37,6 +37,8 @@ import { groupIdsByValue } from './bulkEdit.js'
 import { IMAGE_BUCKET, IMAGE_URL_TTL, LOGO_PATH, imagePathFor } from './productImages.js'
 import { REPAIR_FILTER, REPAIR_TYPES } from './stockRules.js'
 import { ERROR_MESSAGE, toThaiError } from './supabaseErrors.js'
+import { invokeManageUsers } from './userAdmin.js'
+import { isBanned } from '../../supabase/functions/manage-users/rules.js'
 
 export const PAGE_SIZE = 50
 // ส่งออก Excel: ดึงทีละ 1000 แถว (ค่าสูงสุดต่อครั้งของ Supabase) กันไฟล์ใหญ่เกินด้วย EXPORT_MAX_ROWS
@@ -558,6 +560,26 @@ export function createRepository(client) {
     },
 
     // ไม่มี profile คืน profile: null (หน้าจอแสดง "ยังไม่ได้กำหนดบทบาท")
+    // จัดการผู้ใช้ (admin / manager) ผ่าน Edge Function manage-users ซึ่งตรวจสิทธิ์ฝั่งเซิร์ฟเวอร์
+    async listUsers() {
+      const { data, error } = await invokeManageUsers(client, { action: 'list' })
+      if (error) return { users: [], log: [], error }
+      const users = (data?.users ?? []).map((u) => ({ ...u, banned: isBanned(u.bannedUntil) }))
+      return { users, log: data?.log ?? [], error: null }
+    },
+
+    // input = { email, password, displayName, role } actorPassword = รหัสผ่านของคนที่กำลังใช้งาน
+    async createUser(input, actorPassword) {
+      const { error } = await invokeManageUsers(client, { action: 'create', ...input, actorPassword })
+      return { error }
+    },
+
+    // changes = เฉพาะช่องที่เปลี่ยน (lib/userAdmin.js buildChanges)
+    async updateUser(userId, changes, actorPassword) {
+      const { error } = await invokeManageUsers(client, { action: 'update', userId, changes, actorPassword })
+      return { error }
+    },
+
     async getMyProfile(userId) {
       const { data, error } = await run(() =>
         client.from('profiles').select(PROFILE_COLUMNS).eq('id', userId).maybeSingle(),

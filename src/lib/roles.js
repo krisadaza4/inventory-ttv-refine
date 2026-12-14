@@ -3,7 +3,7 @@ export const ROLE = {
   ADMIN: 'admin', // Developer (เดิมเรียกเจ้าของร้าน): ทำได้ทุกอย่าง
   STORE_QC: 'store_qc', // Store/QC: ทำได้ทุกอย่างในแอป (เท่า admin)
   STAFF: 'staff', // พนักงาน (บัญชีเดิม): รับเข้า เบิกออก ส่งซ่อม ซ่อมเสร็จ
-  MANAGER: 'manager', // ดูอย่างเดียว
+  MANAGER: 'manager', // ดูข้อมูลอย่างเดียว + จัดการบัญชีผู้ใช้ (ยกเว้นบัญชี Developer)
   MARKETING: 'marketing', // ดูอย่างเดียว
   ACCOUNTING: 'accounting', // แผนกบัญชี: ดูอย่างเดียว
 }
@@ -59,3 +59,7 @@ export function canEditShelf(role) {
 export function canPlaceProducts(role) {
   return CAN_RECORD.has(role)
 }
+
+// หน้าจัดการผู้ใช้ (สร้างบัญชี เปลี่ยนอีเมล/รหัสผ่าน ระงับ) ผู้ใช้กำหนด 2026-12-14: admin และ manager
+// Edge Function manage-users ตรวจซ้ำฝั่งเซิร์ฟเวอร์ทุกครั้ง
+export { canManageUsers } from '../../supabase/functions/manage-users/rules.js'
