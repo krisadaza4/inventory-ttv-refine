@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
-import { TIER_LABEL, backupFileLabel, backupHealth, formatBytes } from '../lib/autoBackup.js'
+import { TIER_LABEL, backupFileLabel, backupHealth, formatBytes, offsiteHealth } from '../lib/autoBackup.js'
 import ProductDialog from './ProductDialog.jsx'
 
 const HEALTH_CLASS = { ok: 'notice', warn: 'notice backup-reminder', error: 'alert' }
 
 // หน้าต่าง "ไฟล์สำรองอัตโนมัติ" (admin / Store/QC): ระบบสำรองลง Supabase ทุกวัน 18:00
 // ให้คนดาวน์โหลดไฟล์รายเดือนเก็บไว้นอกระบบเดือนละครั้ง
-// latest = ผลสำรองครั้งล่าสุด (โหลดจากหน้าจัดการแล้ว) onDownloaded() เรียกเมื่อดาวน์โหลดสำเร็จ
-export default function AutoBackupDialog({ repository, latest, onDownloaded, onClose }) {
+// latest = ผลสำรองครั้งล่าสุด, latestOffsite = ผลทำสำเนา Google Drive ล่าสุด (null = ยังไม่ได้ตั้งค่า)
+// onDownloaded() เรียกเมื่อดาวน์โหลดสำเร็จ
+export default function AutoBackupDialog({ repository, latest, latestOffsite, onDownloaded, onClose }) {
   const [files, setFiles] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
@@ -47,6 +48,7 @@ export default function AutoBackupDialog({ repository, latest, onDownloaded, onC
   }
 
   const health = backupHealth(latest)
+  const drive = offsiteHealth(latestOffsite)
 
   return (
     <ProductDialog open label="ไฟล์สำรองอัตโนมัติ" onRequestClose={onClose} className="product-dialog backup-dialog">
@@ -60,10 +62,22 @@ export default function AutoBackupDialog({ repository, latest, onDownloaded, onC
             ระบบสำรองข้อมูลทั้งหมด (สินค้า ประวัติ ยอดขาย ชุดสินค้า ผังชั้นวาง) ทุกวันเวลา 18:00 น. เก็บรายวัน 14 ไฟล์
             รายสัปดาห์ 8 ไฟล์ และรายเดือน 12 ไฟล์ ไม่รวมรูปสินค้า
           </p>
-          <p className="hint">
-            <strong>เดือนละครั้ง:</strong> ดาวน์โหลดไฟล์รายเดือนล่าสุด เก็บไว้ในคอมหรือ Google Drive
-            เผื่อกรณีที่ระบบ Supabase มีปัญหาทั้งหมด (ไฟล์ .json.gz ใช้กู้คืนข้อมูล ถ้าต้องการเปิดอ่านเองให้กด "สำรองข้อมูล" เพื่อได้ไฟล์ Excel)
-          </p>
+          {drive ? (
+            <>
+              <p className={HEALTH_CLASS[drive.level]} role={drive.level === 'error' ? 'alert' : 'status'}>
+                {drive.text}
+              </p>
+              <p className="hint">
+                ทุกวันเวลา 19:00 น. ระบบคัดลอกไฟล์สำรอง รูปสินค้า และรายชื่อผู้ใช้ ไปเก็บในโฟลเดอร์ "TTV-Stock Backup"
+                ใน Google Drive ของบริษัท ใช้กู้คืนได้แม้ Supabase ใช้งานไม่ได้ทั้งหมด ไม่ต้องดาวน์โหลดเอง
+              </p>
+            </>
+          ) : (
+            <p className="hint">
+              <strong>เดือนละครั้ง:</strong> ดาวน์โหลดไฟล์รายเดือนล่าสุด เก็บไว้ในคอมหรือ Google Drive
+              เผื่อกรณีที่ระบบ Supabase มีปัญหาทั้งหมด (ไฟล์ .json.gz ใช้กู้คืนข้อมูล ถ้าต้องการเปิดอ่านเองให้กด "สำรองข้อมูล" เพื่อได้ไฟล์ Excel)
+            </p>
+          )}
 
           {downloadError && (
             <p className="alert" role="alert">

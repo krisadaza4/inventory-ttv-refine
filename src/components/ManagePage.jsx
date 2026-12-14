@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ACTIVE_VIEW, countByActive, filterByActive, readActiveView, saveActiveView } from '../lib/activeView.js'
-import { backupHealth } from '../lib/autoBackup.js'
+import { backupHealth, offsiteHealth } from '../lib/autoBackup.js'
 import { backupReminder, readLastBackup, saveLastBackup } from '../lib/backupReminder.js'
 import { toIsoDate } from '../lib/dateFormat.js'
 import { PAGE } from '../lib/menu.js'
@@ -66,8 +66,11 @@ export default function ManagePage({
   // null | 'express' (รายการจาก Express) | 'stock' (ไฟล์สต็อก รูป + ยอด) | 'images' (แทนที่รูปจากไฟล์) | 'reorder' (ตั้งจุดสั่งซื้อ)
   const [importing, setImporting] = useState(null)
   // วันที่เก็บสำเนาข้อมูลไว้นอกระบบล่าสุดของเครื่องนี้ เกิน 30 วัน (หรือไม่เคย) แสดงแถบเตือน
+  // ถ้าตั้งสำเนา Google Drive อัตโนมัติแล้ว (มี offsite_log) ใช้สถานะนั้นแทนการเตือนให้ดาวน์โหลดเอง
   const [lastBackup, setLastBackup] = useState(() => readLastBackup())
-  const reminder = backupReminder(lastBackup, toIsoDate(new Date()))
+  const [latestOffsite, setLatestOffsite] = useState(undefined)
+  const driveHealth = latestOffsite ? offsiteHealth(latestOffsite) : null
+  const reminder = latestOffsite === undefined || latestOffsite ? null : backupReminder(lastBackup, toIsoDate(new Date()))
   const markBackedUp = () => {
     const today = toIsoDate(new Date())
     saveLastBackup(today)
@@ -81,6 +84,10 @@ export default function ManagePage({
     let cancelled = false
     repository.getLatestBackup().then(({ log, error }) => {
       if (!cancelled && !error) setLatestBackup(log)
+    })
+    repository.getLatestOffsite().then(({ log, error }) => {
+      // โหลดไม่ได้ (เช่น ยังไม่ได้รัน migration) ถือว่ายังไม่ได้ตั้งค่า ใช้การเตือนแบบเดิม
+      if (!cancelled) setLatestOffsite(error ? null : log)
     })
     return () => {
       cancelled = true
@@ -304,6 +311,12 @@ export default function ManagePage({
         </p>
       )}
 
+      {driveHealth && driveHealth.level !== 'ok' && (
+        <p className={driveHealth.level === 'error' ? 'alert' : 'notice backup-reminder'} role="alert">
+          {driveHealth.text}
+        </p>
+      )}
+
       {reminder && (
         <p className="notice backup-reminder" role="status">
           {reminder}
@@ -320,6 +333,7 @@ export default function ManagePage({
         <AutoBackupDialog
           repository={repository}
           latest={latestBackup ?? null}
+          latestOffsite={latestOffsite ?? null}
           onDownloaded={markBackedUp}
           onClose={() => setImporting(null)}
         />

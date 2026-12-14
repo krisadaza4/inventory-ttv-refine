@@ -43,6 +43,42 @@ export function backupHealth(latest, now = new Date()) {
   return { level: 'ok', text: `สำรองข้อมูลอัตโนมัติล่าสุด ${when} (ตรวจไฟล์แล้ว)` }
 }
 
+// สำเนานอกระบบ (Google Drive) ทำโดย Apps Script ทุกวัน 19:00 ดู supabase/migration_offsite_drive.sql
+export const OFFSITE_LOG_COLUMNS = 'id, created_at, status, backups_copied, images_copied, images_remaining, error'
+// สำเนาล่าสุดเก่ากว่านี้ (ชั่วโมง) ถือว่าไม่ได้ทำงาน (เผื่อหยุด 1 รอบ)
+export const OFFSITE_STALE_AFTER_HOURS = 54
+
+export function toOffsiteLog(row) {
+  if (!row) return null
+  return {
+    id: row.id,
+    createdAt: row.created_at,
+    status: row.status,
+    backupsCopied: row.backups_copied ?? 0,
+    imagesCopied: row.images_copied ?? 0,
+    imagesRemaining: row.images_remaining ?? 0,
+    error: row.error ?? null,
+  }
+}
+
+// สถานะสำเนา Google Drive { level, text } ยังไม่เคยตั้งค่า (latest = null) คืน null
+// รายการล่าสุดที่สำเร็จ ('ok' หรือ 'partial') เป็นตัวบอกว่าระบบยังทำงาน
+export function offsiteHealth(latest, now = new Date()) {
+  if (!latest) return null
+  const when = formatThaiDateTime(latest.createdAt)
+  if (latest.status === 'error') {
+    return { level: 'error', text: `ทำสำเนาไป Google Drive ไม่สำเร็จ (${when}): ${latest.error ?? 'ไม่ทราบสาเหตุ'}` }
+  }
+  const hours = (now.getTime() - new Date(latest.createdAt).getTime()) / 3600000
+  if (hours > OFFSITE_STALE_AFTER_HOURS) {
+    return { level: 'warn', text: `ทำสำเนาไป Google Drive ครั้งล่าสุด ${when} นานกว่าปกติ ตัวตั้งเวลาใน Google อาจหยุดทำงาน` }
+  }
+  if (latest.status === 'partial') {
+    return { level: 'ok', text: `กำลังทำสำเนาไป Google Drive (${when}) เหลือรูปอีก ${latest.imagesRemaining} รูป ระบบทำต่อเอง` }
+  }
+  return { level: 'ok', text: `ทำสำเนาไป Google Drive ล่าสุด ${when} (ข้อมูลและรูปสินค้าครบ)` }
+}
+
 // 'monthly/2026-12.json.gz' → { tier, key: '2026-12' } ไม่ใช่ไฟล์สำรอง คืน null
 export function parseBackupPath(path) {
   const match = /^(daily|weekly|monthly)\/(\d{4}-\d{2}(?:-\d{2})?)\.json\.gz$/.exec(path ?? '')

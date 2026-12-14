@@ -81,6 +81,7 @@ describe('createRepository', () => {
       'deleteZone',
       'getBackupDownloadUrl',
       'getLatestBackup',
+      'getLatestOffsite',
       'getLogoUrl',
       'getMyProfile',
       'importShelf',

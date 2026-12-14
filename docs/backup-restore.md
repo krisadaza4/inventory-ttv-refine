@@ -29,6 +29,7 @@ flowchart LR
 - `backup_log` อ่านได้เฉพาะ admin / store_qc เขียนไม่ได้จากแอป
 
 **สิ่งที่ไม่อยู่ในไฟล์สำรอง:** รูปสินค้า (bucket `product-images`) และบัญชีผู้ใช้ (`auth.users` จัดการใน Supabase Dashboard)
+ทั้งสองอย่างมีสำเนาใน Google Drive ตั้งแต่ v1.31.0 ดู [disaster-recovery.md](disaster-recovery.md)
 
 ## สั่งสำรองทันที (ทดสอบ)
 

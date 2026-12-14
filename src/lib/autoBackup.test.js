@@ -4,9 +4,11 @@ import {
   backupHealth,
   downloadFileName,
   formatBytes,
+  offsiteHealth,
   parseBackupPath,
   sortBackupFiles,
   toBackupLog,
+  toOffsiteLog,
 } from './autoBackup.js'
 
 const okLog = toBackupLog({ id: 1, created_at: '2026-12-08T11:00:05Z', status: 'ok', verified: true })
@@ -74,5 +76,33 @@ describe('formatBytes', () => {
     expect(formatBytes(155058)).toBe('151 KB')
     expect(formatBytes(3 * 1024 * 1024)).toBe('3.0 MB')
     expect(formatBytes(null)).toBe('')
+  })
+})
+
+describe('offsiteHealth', () => {
+  const log = (row) => toOffsiteLog({ id: 1, created_at: '2026-12-10T12:00:00Z', ...row })
+
+  it('ยังไม่เคยตั้งค่า คืน null (ใช้การเตือนแบบเดิม)', () => {
+    expect(offsiteHealth(null)).toBeNull()
+  })
+
+  it('สำเร็จล่าสุด ปกติ', () => {
+    expect(offsiteHealth(log({ status: 'ok' }), new Date('2026-12-11T12:00:00Z'))).toMatchObject({ level: 'ok' })
+  })
+
+  it('ยังคัดลอกรูปไม่ครบ ปกติ แสดงจำนวนที่เหลือ', () => {
+    const health = offsiteHealth(log({ status: 'partial', images_remaining: 120 }), new Date('2026-12-10T12:05:00Z'))
+    expect(health.level).toBe('ok')
+    expect(health.text).toMatch('120')
+  })
+
+  it('เกิน 54 ชั่วโมง เตือน', () => {
+    expect(offsiteHealth(log({ status: 'ok' }), new Date('2026-12-12T19:00:00Z')).level).toBe('warn')
+  })
+
+  it('ผิดพลาด แสดงข้อความ', () => {
+    const health = offsiteHealth(log({ status: 'error', error: 'offsite-export 500' }), new Date('2026-12-10T12:05:00Z'))
+    expect(health).toMatchObject({ level: 'error' })
+    expect(health.text).toMatch('offsite-export 500')
   })
 })

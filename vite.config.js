@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// รหัสเวอร์ชันของ build นี้: Vercel ใช้ commit SHA, ที่อื่นใช้เวลาที่ build
+// รหัสเวอร์ชันของ build นี้: Vercel / Cloudflare Pages (เว็บสำรอง) ใช้ commit SHA, ที่อื่นใช้เวลาที่ build
 // ฝังในโค้ด (__APP_VERSION__) และเขียน version.json ให้แอปที่เปิดค้างไว้ตรวจว่ามีเวอร์ชันใหม่
-const APP_VERSION = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || Date.now().toString(36)
+const COMMIT_SHA = process.env.VERCEL_GIT_COMMIT_SHA || process.env.CF_PAGES_COMMIT_SHA
+const APP_VERSION = COMMIT_SHA?.slice(0, 7) || Date.now().toString(36)
 
 // เลขเวอร์ชันที่แสดงใต้ชื่อโปรแกรม (เช่น 1.0.1) มาจาก package.json แก้ที่นั่นเมื่อออกเวอร์ชันใหม่
 const APP_RELEASE = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version

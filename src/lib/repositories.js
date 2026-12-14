@@ -27,10 +27,12 @@ import {
   BACKUP_LOG_COLUMNS,
   BACKUP_TIERS,
   DOWNLOAD_URL_TTL,
+  OFFSITE_LOG_COLUMNS,
   downloadFileName,
   parseBackupPath,
   sortBackupFiles,
   toBackupLog,
+  toOffsiteLog,
 } from './autoBackup.js'
 import { isPlainCell } from './shelf.js'
 import { groupIdsByValue } from './bulkEdit.js'
@@ -531,6 +533,14 @@ export function createRepository(client) {
         client.from('backup_log').select(BACKUP_LOG_COLUMNS).order('created_at', { ascending: false }).limit(1).maybeSingle(),
       )
       return { log: error ? null : toBackupLog(data), error }
+    },
+
+    // สำเนา Google Drive: ผลครั้งล่าสุด (ยังไม่เคยตั้งค่าคืน log: null) อ่านได้เฉพาะ admin / store_qc
+    async getLatestOffsite() {
+      const { data, error } = await run(() =>
+        client.from('offsite_log').select(OFFSITE_LOG_COLUMNS).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      )
+      return { log: error ? null : toOffsiteLog(data), error }
     },
 
     // ไฟล์สำรองทุกชั้น [{ tier, name, path, size, updatedAt }] เรียงรายเดือน > รายสัปดาห์ > รายวัน
