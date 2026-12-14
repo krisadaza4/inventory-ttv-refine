@@ -25,6 +25,7 @@ const ManagePage = lazyPage(() => import('./components/ManagePage.jsx'))
 const HistoryPage = lazyPage(() => import('./components/HistoryPage.jsx'))
 const MonthlySalesPage = lazyPage(() => import('./components/MonthlySalesPage.jsx'))
 const ShelfMapPage = lazyPage(() => import('./components/ShelfMapPage.jsx'))
+const UsersPage = lazyPage(() => import('./components/UsersPage.jsx'))
 
 // หน้าก่อนเข้าโปรแกรม: เข้าสู่ระบบ, กำลังตรวจ, ตั้งค่าไม่ครบ, ไม่มี profile
 function Gate({ children, theme, onToggleTheme }) {
@@ -268,6 +269,7 @@ function SignedIn({ userId, repository, gateProps, theme, onToggleTheme, signing
   return (
     <Workspace
       profile={profile}
+      userId={userId}
       repository={repository}
       theme={theme}
       onToggleTheme={onToggleTheme}
@@ -280,7 +282,7 @@ function SignedIn({ userId, repository, gateProps, theme, onToggleTheme, signing
 }
 
 // หน้าโปรแกรมหลัก: โหลดสินค้าครั้งเดียวแล้วใช้ร่วมกันทุกหน้า
-function Workspace({ profile, repository, theme, onToggleTheme, signingOut, signOutError, onSignOut, freshLogin }) {
+function Workspace({ profile, userId, repository, theme, onToggleTheme, signingOut, signOutError, onSignOut, freshLogin }) {
   const [page, setPage] = useState(PAGE.PRODUCTS)
   // รวมสินค้าที่ปิดใช้งาน (ใช้ในหน้าจัดการสินค้า) หน้าอื่นใช้เฉพาะที่เปิดใช้งาน
   const [allProducts, setAllProducts] = useState([])
@@ -535,6 +537,7 @@ function Workspace({ profile, repository, theme, onToggleTheme, signingOut, sign
             focus={shelfFocus}
           />
         )}
+        {currentPage === PAGE.USERS && <UsersPage profile={profile} userId={userId} repository={repository} />}
         {currentPage === PAGE.SALES && (
           <MonthlySalesPage
             allProducts={allProducts}

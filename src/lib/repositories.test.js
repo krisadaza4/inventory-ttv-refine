@@ -77,6 +77,7 @@ describe('createRepository', () => {
     const repo = createRepository(fakeClient({ data: [], error: null }))
     expect(Object.keys(repo).sort()).toEqual([
       'addPlacement',
+      'createUser',
       'deleteProducts',
       'deleteZone',
       'getBackupDownloadUrl',
@@ -96,6 +97,7 @@ describe('createRepository', () => {
       'listPlacements',
       'listProducts',
       'listShelfLayout',
+      'listUsers',
       'movementStats',
       'recordMovement',
       'recordMovements',
@@ -114,6 +116,7 @@ describe('createRepository', () => {
       'setReorderPoints',
       'signImageUrls',
       'updatePlacement',
+      'updateUser',
       'uploadLogo',
       'uploadProductImage',
       'upsertMonthlySales',
@@ -846,12 +849,18 @@ describe('ผังชั้นวาง', () => {
 
   it('listFloorFeatures: แปลงเป็นตัวเลขและ camelCase', async () => {
     const client = fakeClient({
-      data: [{ id: 'f1', kind: 'entrance', x: '24.0', z: '7.95', w: '2.2', d: '1.2', heading_deg: 180, label: 'ทางเข้า', sort_order: 6 }],
+      data: [
+        { id: 'f1', kind: 'entrance', x: '24.0', z: '7.95', w: '2.2', d: '1.2', heading_deg: 180, label: 'ทางเข้า', sort_order: 6 },
+        { id: 'f2', kind: 'model', x: '20.9', z: '11.9', w: '2.6', d: '4', heading_deg: 0, label: null, asset: 'praxair-tanks', sort_order: 8 },
+      ],
       error: null,
     })
     const { features, error } = await createRepository(client).listFloorFeatures()
     expect(error).toBeNull()
-    expect(features).toEqual([{ id: 'f1', kind: 'entrance', x: 24, z: 7.95, w: 2.2, d: 1.2, headingDeg: 180, label: 'ทางเข้า' }])
+    expect(features).toEqual([
+      { id: 'f1', kind: 'entrance', x: 24, z: 7.95, w: 2.2, d: 1.2, headingDeg: 180, label: 'ทางเข้า', asset: null },
+      { id: 'f2', kind: 'model', x: 20.9, z: 11.9, w: 2.6, d: 4, headingDeg: 0, label: '', asset: 'praxair-tanks' },
+    ])
     expect(client.calls.filter(([m]) => m === 'from').map(([, t]) => t)).toEqual(['floor_features'])
   })
 

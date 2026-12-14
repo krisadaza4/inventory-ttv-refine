@@ -12,12 +12,18 @@ describe('ROLE', () => {
       MANAGER: 'manager',
       MARKETING: 'marketing',
       ACCOUNTING: 'accounting',
+      HR: 'hr',
+      SALES: 'sales',
+      PURCHASING: 'purchasing',
+      PRODUCTION: 'production',
+      MAINTENANCE: 'maintenance',
     })
   })
 
   it('ทุกบทบาทมีชื่อแสดง', () => {
     for (const role of ALL_ROLES) expect(ROLE_LABEL[role]).toBeTruthy()
     expect(ROLE_LABEL[ROLE.STORE_QC]).toBe('Store/QC')
+    expect(ROLE_LABEL[ROLE.MANAGER]).toBe('กรรมการผู้จัดการ (MD)')
   })
 })
 
@@ -59,8 +65,11 @@ describe('canRecordMovements', () => {
     expect(canRecordMovements(ROLE.STAFF)).toBe(true)
   })
 
-  it('Manager, Marketing, ไม่มีบทบาท, ค่าไม่รู้จัก ดูอย่างเดียว', () => {
-    for (const value of [ROLE.MANAGER, ROLE.MARKETING, ROLE.ACCOUNTING, undefined, null, '', 'owner']) {
+  it('MD, แผนกต่าง ๆ, ไม่มีบทบาท, ค่าไม่รู้จัก ดูอย่างเดียว', () => {
+    for (const value of [
+      ROLE.MANAGER, ROLE.MARKETING, ROLE.ACCOUNTING, ROLE.HR, ROLE.SALES, ROLE.PURCHASING, ROLE.PRODUCTION,
+      ROLE.MAINTENANCE, undefined, null, '', 'owner',
+    ]) {
       expect(canRecordMovements(value)).toBe(false)
     }
   })

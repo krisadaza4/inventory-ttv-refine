@@ -1,3 +1,7 @@
+-- ตั้งแต่ 2026-12-14 ใช้หน้า "จัดการผู้ใช้" ในแอปแทนไฟล์นี้ (admin / manager สร้างบัญชี เปลี่ยนอีเมล/รหัสผ่าน ระงับได้เอง)
+-- ผ่าน Edge Function supabase/functions/manage-users + supabase/migration_user_admin.sql
+-- เก็บไฟล์นี้ไว้สำหรับกรณีฉุกเฉิน เช่น ไม่มี admin หรือ manager เหลือที่เข้าสู่ระบบได้
+--
 -- เพิ่มผู้ใช้ใหม่ (เจ้าของร้านทำเอง ไม่มีใครเก็บรหัสผ่านไว้ในไฟล์นี้หรือในโค้ด)
 -- รันใน Supabase SQL Editor ได้ซ้ำโดยไม่พัง (มีแล้วจะอัปเดตชื่อ/บทบาททับ)
 --
@@ -11,9 +15,10 @@
 --   admin      เจ้าของร้าน / Dev      ทำได้ทุกอย่าง
 --   store_qc   Store/QC               ทำได้ทุกอย่างในแอป (เท่า admin)
 --   staff      พนักงาน (บัญชีเดิม)    รับเข้า เบิกออก ส่งซ่อม ซ่อมเสร็จ
---   manager    Manager                ดูอย่างเดียว
+--   manager    กรรมการผู้จัดการ (MD)   ดูอย่างเดียว + จัดการผู้ใช้
 --   marketing  Marketing              ดูอย่างเดียว
 --   accounting บัญชี                  ดูอย่างเดียว (เพิ่ม 2026-11-17)
+--   hr / sales / purchasing / production / maintenance  แผนกอื่น ดูอย่างเดียว (เพิ่ม 2026-12-14, migration_departments.sql)
 
 -- เพิ่มโปรไฟล์: แผนกละ 3 บัญชี ----------------------------------------------
 insert into public.profiles (id, display_name, role)

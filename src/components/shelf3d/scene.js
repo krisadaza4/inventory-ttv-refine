@@ -3,6 +3,8 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { formatCellCode } from '../../lib/shelf.js'
 import {
   BAY,
@@ -10,6 +12,8 @@ import {
   cellWorldCenter,
   columnOffsets,
   frontDirection,
+  nextNode,
+  pathGraph,
   postOffsets,
   rackBays,
   uprightHeight,
@@ -56,6 +60,24 @@ const BEAM = { h: 0.125, t: 0.05 }
 const DECK = 0.03
 const SIGN = { w: 0.9, h: 0.32, t: 0.02, rod: 0.025, px: 256, py: 96, perRow: 4 }
 const FEATURE = { pathY: 0.01, arrowY: 0.015, blockH: 0.3 }
+// โมเดล 3D บนพื้น (public/models/<asset>.glb) โหลดครั้งเดียวต่อไฟล์ แล้ว clone ไปวาง
+const modelCache = new Map()
+function loadModel(asset) {
+  if (!modelCache.has(asset)) {
+    const url = `${import.meta.env.BASE_URL}models/${asset}.glb`
+    const task = new GLTFLoader().loadAsync(url)
+    task.catch(() => modelCache.delete(asset)) // โหลดไม่ได้ (เช่น ออฟไลน์) ลองใหม่ครั้งหน้า
+    modelCache.set(asset, task)
+  }
+  return modelCache.get(asset)
+}
+
+// อยู่บนพื้นที่อาคารอื่น (กล่องเตี้ย) = ยกขึ้นไปวางบนกล่อง
+const onBlock = (features, cx, cz) => features.some((b) => b.kind === 'block' && cx >= b.x && cx <= b.x + b.w && cz >= b.z && cz <= b.z + b.d)
+
+// คนเดิน (โมเดลที่มีท่าเดิน): ขนาดจริง เดินสุ่มไปตามเส้นกลางทางเดิน ท่าเดินในไฟล์ 1 รอบ = WALK.stride เมตร
+const WALK = { speed: 1.2, stride: 1.46, turn: 5, fps: 30 }
+
 const CLICK_SLOP = 6 // px: เลื่อนเมาส์เกินนี้ถือว่าหมุนกล้อง ไม่ใช่คลิก
 const FLY_MS = 550
 
@@ -100,6 +122,49 @@ function signCenterY(zone, top) {
 }
 const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 
+// แกน X Y Z มุมซ้ายล่างแบบ Blender หมุนตามกล้อง (ตรงกับค่า x / y ของตำแหน่งโซนในโหมดแก้ผัง)
+// X แดง = +x โลก (ตะวันออก ไปทางทางเข้า) · Y เขียว = +z โลก (ใต้ ไปทางแถว A) · Z น้ำเงิน = ขึ้นบน
+const GIZMO = { px: 128, margin: 8 }
+function axisGizmo(disposables) {
+  const scene = new THREE.Scene()
+  const shaft = new THREE.CylinderGeometry(0.05, 0.05, 0.8, 8)
+  shaft.translate(0, 0.4, 0)
+  disposables.push(shaft)
+  const axes = [
+    { name: 'X', color: '#e5484d', dir: new THREE.Vector3(1, 0, 0) },
+    { name: 'Y', color: '#46a758', dir: new THREE.Vector3(0, 0, 1) },
+    { name: 'Z', color: '#3e8ef7', dir: new THREE.Vector3(0, 1, 0) },
+  ]
+  for (const a of axes) {
+    const material = new THREE.MeshBasicMaterial({ color: a.color })
+    const line = new THREE.Mesh(shaft, material)
+    line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.dir)
+    scene.add(line)
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 64
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = a.color
+    ctx.beginPath()
+    ctx.arc(32, 32, 30, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 38px sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(a.name, 32, 34)
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    const spriteMaterial = new THREE.SpriteMaterial({ map: texture, depthTest: false })
+    const tip = new THREE.Sprite(spriteMaterial)
+    tip.scale.setScalar(0.55)
+    tip.position.copy(a.dir).multiplyScalar(1.02)
+    scene.add(tip)
+    disposables.push(material, texture, spriteMaterial)
+  }
+  const camera = new THREE.OrthographicCamera(-1.45, 1.45, 1.45, -1.45, 0.1, 10)
+  return { scene, camera }
+}
+
 function label(className, text) {
   const div = document.createElement('div')
   div.className = className
@@ -116,6 +181,9 @@ export class WarehouseScene {
     this.cellMeshes = []
     this.features = []
     this.featureGroup = null
+    this.walkers = []
+    this.walkTimer = 0
+    this.lastTick = 0
     this.featuresVisible = true
     this.disposables = []
     this.frame = 0
@@ -165,6 +233,8 @@ export class WarehouseScene {
     this.plane = floorPlane()
     this.arrow = floorArrow()
     this.disposables.push(this.box, this.plane, this.arrow)
+
+    this.gizmo = axisGizmo(this.disposables)
 
     this.selection = new THREE.LineSegments(new THREE.EdgesGeometry(this.box), this.materials.select)
     this.disposables.push(this.selection.geometry)
@@ -217,6 +287,8 @@ export class WarehouseScene {
     el.addEventListener('pointerleave', this.onPointerLeave)
 
     this.buildFloor()
+    this.onVisibility = () => this.requestRender() // กลับมาที่แท็บ = คนเดินต่อ
+    document.addEventListener('visibilitychange', this.onVisibility)
     this.resizeObserver = new ResizeObserver(() => this.resize())
     this.resizeObserver.observe(container)
     this.resize()
@@ -356,6 +428,7 @@ export class WarehouseScene {
     this.features = features
     const group = new THREE.Group()
     group.visible = this.featuresVisible
+    const walkGraph = pathGraph(features)
     for (const f of features) {
       const cx = f.x + f.w / 2
       const cz = f.z + f.d / 2
@@ -376,6 +449,8 @@ export class WarehouseScene {
         mesh.scale.set(f.w, FEATURE.blockH, f.d)
         mesh.position.set(cx, FEATURE.blockH / 2, cz)
         group.add(mesh)
+      } else if (f.kind === 'model' && f.asset) {
+        this.placeModel(group, f, cx, cz, onBlock(features, cx, cz) ? FEATURE.blockH : 0, walkGraph)
       } else continue
       if (!f.label) continue
       const tag = label('shelf3d-label feature', f.label)
@@ -398,7 +473,88 @@ export class WarehouseScene {
     this.requestRender()
   }
 
+  // ย่อ/ขยายให้ฐานโมเดลพอดีสี่เหลี่ยม (w, d) โดยไม่บิดสัดส่วน ด้านหน้าโมเดล = +z ของไฟล์ (Blender -Y)
+  // หมุนให้หันไปทาง headingDeg (0 = ขวา/ตะวันออก ในมุมบน)
+  placeModel(group, f, cx, cz, baseY, walkGraph) {
+    loadModel(f.asset)
+      .then((gltf) => {
+        if (this.featureGroup !== group || this.disposed) return
+        if (gltf.animations.length && walkGraph.links.length) {
+          this.addWalker(group, gltf, cx, cz, walkGraph)
+          return
+        }
+        const model = gltf.scene.clone()
+        model.rotation.y = ((f.headingDeg + 90) * Math.PI) / 180
+        const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3())
+        if (size.x > 0 && size.z > 0) model.scale.setScalar(Math.min(f.w / size.x, f.d / size.z))
+        const box = new THREE.Box3().setFromObject(model)
+        const center = box.getCenter(new THREE.Vector3())
+        model.position.set(cx - center.x, baseY - box.min.y, cz - center.z)
+        model.traverse((obj) => {
+          if (obj.isMesh) obj.raycast = () => {} // คลิกทะลุไปที่ช่องแร็ค
+        })
+        group.add(model)
+        this.requestRender()
+      })
+      .catch(() => {})
+  }
+
+  // เริ่มที่จุดทางเดินใกล้กรอบที่วางไว้ที่สุด
+  addWalker(group, gltf, cx, cz, graph) {
+    const model = cloneSkinned(gltf.scene)
+    model.traverse((obj) => {
+      if (obj.isMesh) obj.raycast = () => {}
+    })
+    const mixer = new THREE.AnimationMixer(model)
+    const action = mixer.clipAction(gltf.animations[0])
+    action.timeScale = WALK.speed / WALK.stride
+    action.play()
+    const dist = (n) => Math.hypot(n.x - cx, n.z - cz)
+    const at = graph.nodes.reduce((best, n, i) => (dist(n) < dist(graph.nodes[best]) ? i : best), 0)
+    const walker = { model, mixer, graph, from: null, at, to: nextNode(graph, at, null) }
+    model.position.set(graph.nodes[at].x, 0, graph.nodes[at].z)
+    group.add(model)
+    this.walkers.push(walker)
+    this.requestRender()
+  }
+
+  // เดินไปจุดถัดไป หันตัวนุ่ม ๆ ถึงแล้วสุ่มทางต่อ
+  stepWalkers(dt) {
+    for (const w of this.walkers) {
+      const target = w.graph.nodes[w.to]
+      const pos = w.model.position
+      let dx = target.x - pos.x
+      let dz = target.z - pos.z
+      let left = Math.hypot(dx, dz)
+      let move = WALK.speed * dt
+      while (left <= move) {
+        pos.set(target.x, 0, target.z)
+        move -= left
+        const next = nextNode(w.graph, w.to, w.at)
+        w.from = w.at
+        w.at = w.to
+        w.to = next
+        const t = w.graph.nodes[w.to]
+        dx = t.x - pos.x
+        dz = t.z - pos.z
+        left = Math.hypot(dx, dz)
+        if (left === 0) break
+      }
+      if (left > 0) {
+        pos.x += (dx / left) * move
+        pos.z += (dz / left) * move
+        const want = Math.atan2(dx, dz)
+        let diff = want - w.model.rotation.y
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff))
+        w.model.rotation.y += Math.sign(diff) * Math.min(Math.abs(diff), WALK.turn * dt)
+      }
+      w.mixer.update(dt)
+    }
+  }
+
   clearFeatures() {
+    for (const w of this.walkers) w.mixer.stopAllAction()
+    this.walkers = []
     if (!this.featureGroup) return
     this.featureGroup.traverse((obj) => {
       if (obj.isCSS2DObject) obj.element.remove()
@@ -743,13 +899,50 @@ export class WarehouseScene {
       if (t >= 1) this.flight = null
       else this.requestRender()
     }
+    this.tickWalkers()
     this.renderer.render(this.scene, this.camera)
     this.labels.render(this.scene, this.camera)
+    this.renderGizmo()
+  }
+
+  // มีคนเดิน + เปิดทางเดินอยู่ = วาดต่อเนื่อง ~30 fps (ไม่วนเต็มความเร็วจอ เพื่อประหยัดแบต) ซ่อนทางเดิน/สลับแท็บ = หยุด
+  tickWalkers() {
+    const now = performance.now()
+    const active = this.walkers.length > 0 && this.featureGroup?.visible && !document.hidden
+    const dt = this.lastTick ? Math.min(0.1, (now - this.lastTick) / 1000) : 0
+    this.lastTick = active ? now : 0
+    if (!active) return
+    if (dt > 0) this.stepWalkers(dt)
+    if (!this.walkTimer) {
+      this.walkTimer = setTimeout(() => {
+        this.walkTimer = 0
+        this.requestRender()
+      }, 1000 / WALK.fps)
+    }
+  }
+
+  renderGizmo() {
+    const { scene, camera } = this.gizmo
+    camera.quaternion.copy(this.camera.quaternion)
+    camera.position.set(0, 0, 5).applyQuaternion(this.camera.quaternion)
+    const r = this.renderer
+    const full = r.getSize(new THREE.Vector2())
+    r.autoClear = false
+    r.setScissorTest(true)
+    r.setViewport(GIZMO.margin, GIZMO.margin, GIZMO.px, GIZMO.px)
+    r.setScissor(GIZMO.margin, GIZMO.margin, GIZMO.px, GIZMO.px)
+    r.clearDepth()
+    r.render(scene, camera)
+    r.setScissorTest(false)
+    r.setViewport(0, 0, full.x, full.y)
+    r.autoClear = true
   }
 
   dispose() {
     this.disposed = true
     if (this.frame) cancelAnimationFrame(this.frame)
+    clearTimeout(this.walkTimer)
+    document.removeEventListener('visibilitychange', this.onVisibility)
     this.resizeObserver.disconnect()
     const el = this.labels.domElement
     el.removeEventListener('pointerdown', this.onPointerDown)

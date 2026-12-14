@@ -8,15 +8,25 @@ describe('getMenu', () => {
   it('admin เห็นทุกหน้า แบ่ง 2 กลุ่ม', () => {
     const menu = getMenu(ROLE.ADMIN)
     expect(menu.map((group) => group.label)).toEqual(['งานประจำวัน', 'ผู้ดูแล'])
-    expect(pagesOf(menu)).toEqual([PAGE.PRODUCTS, PAGE.SHELF, PAGE.MOVE, PAGE.ADJUST, PAGE.HISTORY, PAGE.SALES, PAGE.MANAGE])
+    expect(pagesOf(menu)).toEqual([
+      PAGE.PRODUCTS, PAGE.SHELF, PAGE.MOVE, PAGE.ADJUST, PAGE.HISTORY, PAGE.SALES, PAGE.MANAGE, PAGE.USERS,
+    ])
   })
 
-  it('Store/QC เห็นทุกหน้าเหมือน admin', () => {
-    expect(pagesOf(getMenu(ROLE.STORE_QC))).toEqual(pagesOf(getMenu(ROLE.ADMIN)))
+  it('Store/QC เห็นทุกหน้าเหมือน admin ยกเว้นจัดการผู้ใช้', () => {
+    expect(pagesOf(getMenu(ROLE.STORE_QC))).toEqual(pagesOf(getMenu(ROLE.ADMIN)).filter((p) => p !== PAGE.USERS))
   })
 
-  it('Manager / Marketing ดูอย่างเดียว ไม่เห็นหน้ารับเข้า/เบิกออกและจัดการสินค้า', () => {
-    for (const role of [ROLE.MANAGER, ROLE.MARKETING]) {
+  it('กรรมการผู้จัดการ (MD) ดูอย่างเดียว + จัดการผู้ใช้ ไม่เห็นหน้ารับเข้า/เบิกออกและจัดการสินค้า', () => {
+    const menu = getMenu(ROLE.MANAGER)
+    expect(menu.map((group) => group.label)).toEqual(['งานประจำวัน', 'ผู้ดูแล'])
+    expect(pagesOf(menu)).toEqual([PAGE.PRODUCTS, PAGE.SHELF, PAGE.HISTORY, PAGE.SALES, PAGE.USERS])
+  })
+
+  it('ทุกแผนก (การตลาด บัญชี บุคคล ขาย จัดซื้อ ผลิต ซ่อมบำรุง) ดูอย่างเดียว ไม่เห็นกลุ่มผู้ดูแล', () => {
+    for (const role of [
+      ROLE.MARKETING, ROLE.ACCOUNTING, ROLE.HR, ROLE.SALES, ROLE.PURCHASING, ROLE.PRODUCTION, ROLE.MAINTENANCE,
+    ]) {
       const menu = getMenu(role)
       expect(menu.map((group) => group.label)).toEqual(['งานประจำวัน'])
       expect(pagesOf(menu)).toEqual([PAGE.PRODUCTS, PAGE.SHELF, PAGE.HISTORY, PAGE.SALES])
@@ -40,5 +50,6 @@ describe('getPageInfo', () => {
     expect(getPageInfo(PAGE.PRODUCTS)).toMatchObject({ label: 'สินค้าคงคลัง', group: 'งานประจำวัน' })
     expect(getPageInfo(PAGE.SHELF)).toMatchObject({ label: 'ผังชั้นวาง', group: 'งานประจำวัน' })
     expect(getPageInfo(PAGE.ADJUST)).toMatchObject({ label: 'ปรับยอดสินค้า', group: 'งานประจำวัน' })
+    expect(getPageInfo(PAGE.USERS)).toMatchObject({ label: 'จัดการผู้ใช้', group: 'ผู้ดูแล' })
   })
 })

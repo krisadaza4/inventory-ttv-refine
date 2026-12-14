@@ -59,7 +59,7 @@ export default function ProductsPage({
   placements = [],
   onOpenShelf,
 }) {
-  // Manager / Marketing ดูอย่างเดียว: ไม่มีปุ่มรับเข้า/เบิกออก
+  // MD และแผนกต่าง ๆ ดูอย่างเดียว: ไม่มีปุ่มรับเข้า/เบิกออก
   const canRecord = canRecordMovements(role)
   const [query, setQuery] = useState('')
   const shelfByProduct = useMemo(() => placementsByProduct(placements), [placements])
