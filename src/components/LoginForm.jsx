@@ -81,9 +81,8 @@ export default function LoginForm({ auth, notice }) {
         )}
         {locked ? (
           <p className="alert" role="alert">
-            กรอกรหัสผ่านผิด 3 ครั้ง กรุณารอ {formatRemaining(remaining)} นาที แล้วลองใหม่
-            <br />
-            ถ้าลืมรหัสผ่าน ติดต่อ Developer ให้ตั้งรหัสใหม่
+            กรอกรหัสผ่านผิด 3 ครั้ง กรุณารอ {formatRemaining(remaining)} นาที แล้วลองใหม่ ถ้าลืมรหัสผ่าน ติดต่อ
+            Developer ให้ตั้งรหัสใหม่
           </p>
         ) : (
           error && (
