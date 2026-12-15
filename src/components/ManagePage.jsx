@@ -19,6 +19,7 @@ import ProductImport from './ProductImport.jsx'
 import ProductThumb from './ProductThumb.jsx'
 import ReorderPlanner from './ReorderPlanner.jsx'
 import StockSheetImport from './StockSheetImport.jsx'
+import { categoryLabel } from '../lib/subcategory.js'
 
 const ACTIVE_TABS = [
   { view: ACTIVE_VIEW.ACTIVE, label: 'ใช้งาน' },
@@ -587,7 +588,7 @@ export default function ManagePage({
                       </td>
                       <td className="mono">{p.sku}</td>
                       <td className={p.active ? undefined : 'dim'}>{p.name}</td>
-                      <td className="hide-sm dim">{p.category}</td>
+                      <td className="hide-sm dim">{categoryLabel(p)}</td>
                       <td>
                         <span className={p.active ? 'badge ok' : 'badge off'}>{p.active ? 'ใช้งาน' : 'ปิดใช้งาน'}</span>
                       </td>
