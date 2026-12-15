@@ -3870,7 +3870,7 @@ button.shelf-code.golden {
   line-height: 1.8;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 760px) {
   .shelf3d {
     height: 58vh;
   }
@@ -3965,4 +3965,107 @@ button.shelf-code.golden {
   background: var(--ok-bg, transparent);
   color: var(--ok, inherit);
   font-weight: 600;
+}
+
+/* ปุ่มเลือกหมวดหมู่ + เมนูย่อย (CategoryMenu) หน้าตาเหมือนช่องเลือกอื่นในแถบตัวกรอง */
+.cat-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 150px;
+  max-width: 280px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-h);
+  cursor: pointer;
+  text-align: left;
+}
+
+.cat-menu-btn.active {
+  border-color: var(--primary-2);
+}
+
+.cat-menu-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cat-menu-caret {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.cat-menu {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+
+.cat-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-h);
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cat-item:hover,
+.cat-item:focus-visible,
+.cat-group.open > .cat-item {
+  background: var(--row-hover);
+  outline: none;
+}
+
+.cat-item[aria-checked='true'],
+.cat-item.current {
+  color: var(--primary-2);
+  font-weight: 600;
+}
+
+.cat-item[aria-checked='true']::after {
+  content: '✓';
+}
+
+.cat-arrow {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* มือถือ: หมวดย่อยกางลงมาใต้หมวดหลัก */
+.cat-inline {
+  display: flex;
+  flex-direction: column;
+  margin: 2px 0 4px 12px;
+  padding-left: 6px;
+  border-left: 2px solid var(--border);
+}
+
+@media (max-width: 760px) {
+  .toolbar .cat-menu-btn {
+    flex: 1;
+    max-width: none;
+  }
+
+  .cat-item {
+    padding: 11px 12px;
+  }
 }

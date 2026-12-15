@@ -15,8 +15,8 @@ import {
 } from '../lib/stockRules.js'
 import { placementsByProduct } from '../lib/shelf.js'
 import { exportFileName, productSheet } from '../lib/spreadsheet.js'
-import { listSubcategories } from '../lib/subcategory.js'
 import BulkReceivePanel from './BulkReceivePanel.jsx'
+import CategoryMenu from './CategoryMenu.jsx'
 import ExportButton from './ExportButton.jsx'
 import LowStockDialog from './LowStockDialog.jsx'
 import PageHead from './PageHead.jsx'
@@ -85,9 +85,6 @@ export default function ProductsPage({
     setFilters((current) => ({ ...current, status: current.status === status ? '' : status }))
 
   const setFilter = (key) => (e) => setFilters((current) => ({ ...current, [key]: e.target.value }))
-  // เปลี่ยนหมวดหมู่แล้วล้างหมวดย่อย (หมวดย่อยของหมวดเดิมอาจไม่มีในหมวดใหม่)
-  const setCategory = (e) => setFilters((current) => ({ ...current, category: e.target.value, subcategory: '' }))
-  const subcategories = listSubcategories(products, filters.category)
   const sortBy = (key) =>
     setSort((current) =>
       current.key === key ? { key, dir: current.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: firstDir(key) },
@@ -185,24 +182,13 @@ export default function ProductsPage({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <select aria-label="กรองหมวดหมู่" value={filters.category} onChange={setCategory}>
-            <option value="">ทุกหมวดหมู่</option>
-            {listCategories(products).map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-          {subcategories.length > 0 && (
-            <select aria-label="กรองหมวดย่อย" value={filters.subcategory} onChange={setFilter('subcategory')}>
-              <option value="">ทุกประเภท</option>
-              {subcategories.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          )}
+          <CategoryMenu
+            products={products}
+            categories={listCategories(products)}
+            category={filters.category}
+            subcategory={filters.subcategory}
+            onChange={(category, subcategory) => setFilters((current) => ({ ...current, category, subcategory }))}
+          />
           <select aria-label="กรองสถานะ" value={filters.status} onChange={setFilter('status')}>
             <option value="">ทุกสถานะ</option>
             <option value={STOCK_STATUS.OUT}>หมด</option>
