@@ -4,9 +4,9 @@ import { filterProducts, sortProducts } from './stockRules.js'
 import { toProduct, toProductRow } from './mappers.js'
 
 const products = [
-  { sku: 'A', name: 'A', category: 'อะไหล่', subcategory: 'เตาแก๊ส', onHand: 1, reorderPoint: 0 },
+  { sku: 'A', name: 'A', category: 'อะไหล่', subcategory: 'เตากล่อง', onHand: 1, reorderPoint: 0 },
   { sku: 'B', name: 'B', category: 'อะไหล่', subcategory: 'เครื่องใช้ไฟฟ้า', onHand: 1, reorderPoint: 0 },
-  { sku: 'C', name: 'C', category: 'สินค้าออนไลน์', subcategory: 'เตาแก๊ส', onHand: 1, reorderPoint: 0 },
+  { sku: 'C', name: 'C', category: 'สินค้าออนไลน์', subcategory: 'เตากล่อง', onHand: 1, reorderPoint: 0 },
   { sku: 'D', name: 'D', category: 'บรรจุภัณฑ์', subcategory: '', onHand: 1, reorderPoint: 0 },
 ]
 
@@ -27,14 +27,14 @@ describe('subcategory', () => {
   })
 
   it('ข้อความหมวดหมู่', () => {
-    expect(categoryLabel(products[0])).toBe('อะไหล่ › เตาแก๊ส')
+    expect(categoryLabel(products[0])).toBe('อะไหล่ › เตากล่อง')
     expect(categoryLabel(products[3])).toBe('บรรจุภัณฑ์')
   })
 
   it('กรองตามหมวดหมู่และหมวดย่อย', () => {
     const skus = (list) => list.map((p) => p.sku)
-    expect(skus(filterProducts(products, { category: 'อะไหล่', subcategory: 'เตาแก๊ส' }))).toEqual(['A'])
-    expect(skus(filterProducts(products, { subcategory: 'เตาแก๊ส' }))).toEqual(['A', 'C'])
+    expect(skus(filterProducts(products, { category: 'อะไหล่', subcategory: 'เตากล่อง' }))).toEqual(['A'])
+    expect(skus(filterProducts(products, { subcategory: 'เตากล่อง' }))).toEqual(['A', 'C'])
     expect(skus(filterProducts(products, { category: 'อะไหล่', subcategory: '' }))).toEqual(['A', 'B'])
   })
 

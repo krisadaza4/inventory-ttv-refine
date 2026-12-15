@@ -52,7 +52,7 @@ grant select on public.product_stock to authenticated;
 -- ค่าเริ่มต้นจากรหัสสินค้า (2026-12-15) ใส่เฉพาะแถวที่ยังไม่ระบุ ไม่ทับค่าที่แก้ไว้แล้ว
 -- อะไหล่ใช้หมวดย่อยเดียวกับสินค้าออนไลน์ตามประเภทเครื่อง
 update public.products set subcategory = case
-  when sku ~ '^(GL-|GP-|GLS|GP001)' then 'เตาแก๊ส'
+  when sku ~ '^(GL-|GP-|GLS|GP001)' then 'เตากล่อง'
   when sku ~ '^(SK|WX|ZL|GH)' then 'เตาปิ้งย่าง'
   when sku ~ '^(AP|BLR|CM|FM|IM-|VC|IC-)' then 'เครื่องใช้ไฟฟ้า'
   when sku ~ '^(I?KB|I?C[0-9]+A-VAB)' then 'เตาKB'

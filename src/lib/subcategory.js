@@ -1,6 +1,6 @@
 // หมวดย่อยของหมวด "สินค้าออนไลน์" และ "อะไหล่" (อะไหล่ใช้ชุดเดียวกัน แยกตามประเภทเครื่องที่ใช้)
 // ฐานข้อมูลเก็บใน products.subcategory ('' = ไม่ระบุ) ดู supabase/migration_subcategory.sql
-export const SUBCATEGORIES = ['เตาแก๊ส', 'เตาปิ้งย่าง', 'เครื่องใช้ไฟฟ้า', 'เตาKB', 'ปั้มสูบน้ำมัน', 'อุปกรณ์แก๊ส', 'เฟอร์นิเจอร์']
+export const SUBCATEGORIES = ['เตากล่อง', 'เตาปิ้งย่าง', 'เครื่องใช้ไฟฟ้า', 'เตาKB', 'ปั้มสูบน้ำมัน', 'อุปกรณ์แก๊ส', 'เฟอร์นิเจอร์']
 
 export const CATEGORIES_WITH_SUB = ['สินค้าออนไลน์', 'อะไหล่']
 
@@ -15,7 +15,7 @@ export function listSubcategories(products, category) {
   return [...SUBCATEGORIES, ...[...new Set(extra)].sort((a, b) => a.localeCompare(b, 'th'))]
 }
 
-// ข้อความหมวดหมู่สำหรับแสดง เช่น "อะไหล่ › เตาแก๊ส"
+// ข้อความหมวดหมู่สำหรับแสดง เช่น "อะไหล่ › เตากล่อง"
 export function categoryLabel(product) {
   return product.subcategory ? `${product.category} › ${product.subcategory}` : product.category
 }
