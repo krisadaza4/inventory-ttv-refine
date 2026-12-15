@@ -72,6 +72,12 @@ export default function CategoryMenu({ products, categories, category, subcatego
     current?.focus()
   }, [open])
 
+  // มือถือ: กางหมวดย่อยแล้วเลื่อนให้เห็นทั้งกลุ่ม
+  useEffect(() => {
+    if (!open || canHover || !expanded) return
+    menuRef.current?.querySelector('.cat-group.open')?.scrollIntoView({ block: 'nearest' })
+  }, [open, canHover, expanded])
+
   const toggle = () => {
     if (open) close()
     else {
@@ -162,16 +168,19 @@ export default function CategoryMenu({ products, categories, category, subcatego
         pos &&
         createPortal(
           <div className="cat-menu-layer" onKeyDown={onKeyDown}>
+            {/* มือถือ: แผ่นเลื่อนขึ้นจากด้านล่างจอ อยู่เหนือแถบเมนูล่าง แตะพื้นหลังเพื่อปิด */}
+            {!canHover && <div className="cat-backdrop" aria-hidden="true" />}
             <div
               ref={menuRef}
               role="menu"
               aria-label="หมวดหมู่"
-              className="cat-menu"
-              style={{ top: pos.top, left: pos.left, minWidth: pos.width, maxHeight: pos.maxHeight }}
+              className={canHover ? 'cat-menu' : 'cat-menu cat-sheet'}
+              style={canHover ? { top: pos.top, left: pos.left, minWidth: pos.width, maxHeight: pos.maxHeight } : undefined}
               onMouseLeave={(e) => {
                 if (canHover && !flyRef.current?.contains(e.relatedTarget)) setExpanded(null)
               }}
             >
+              {!canHover && <div className="cat-sheet-head">เลือกหมวดหมู่</div>}
               <button
                 type="button"
                 role="menuitemradio"

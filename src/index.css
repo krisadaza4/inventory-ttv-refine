@@ -4050,6 +4050,32 @@ button.shelf-code.golden {
   color: var(--muted);
 }
 
+/* มือถือ: เมนูเป็นแผ่นเลื่อนขึ้นจากด้านล่างจอ เหนือแถบเมนูล่าง */
+.cat-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.cat-menu.cat-sheet {
+  z-index: 151;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 75vh;
+  padding: 6px 8px calc(12px + env(safe-area-inset-bottom));
+  border-radius: 16px 16px 0 0;
+  border-bottom: 0;
+}
+
+.cat-sheet-head {
+  padding: 10px 12px 8px;
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 /* มือถือ: หมวดย่อยกางลงมาใต้หมวดหลัก */
 .cat-inline {
   display: flex;
