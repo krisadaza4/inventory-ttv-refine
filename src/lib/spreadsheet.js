@@ -20,12 +20,13 @@ const optionalNumber = (value) => (value === null || value === undefined ? text(
 
 export function productSheet(products) {
   return [
-    header(['รหัสสินค้า', 'บาร์โค้ด', 'ชื่อสินค้า', 'หมวดหมู่', 'หน่วย', 'โลเคชั่น', 'คงเหลือ (ของดี)', 'รอซ่อม', 'จุดสั่งซื้อ', 'ขายเฉลี่ย/เดือน', 'สถานะสต็อก', 'การใช้งาน']),
+    header(['รหัสสินค้า', 'บาร์โค้ด', 'ชื่อสินค้า', 'หมวดหมู่', 'หมวดย่อย', 'หน่วย', 'โลเคชั่น', 'คงเหลือ (ของดี)', 'รอซ่อม', 'จุดสั่งซื้อ', 'ขายเฉลี่ย/เดือน', 'สถานะสต็อก', 'การใช้งาน']),
     ...products.map((p) => [
       text(p.sku),
       text(p.barcode),
       text(p.name),
       text(p.category),
+      text(p.subcategory),
       text(p.unit),
       text(p.location),
       number(p.onHand),

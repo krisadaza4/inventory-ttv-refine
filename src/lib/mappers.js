@@ -1,5 +1,5 @@
 // คอลัมน์ที่อ่าน (แถวฐานข้อมูลเป็น snake_case, ในแอปเป็น camelCase)
-export const PRODUCT_COLUMNS = 'id, sku, barcode, name, category, unit, reorder_point, active, on_hand, image_path, location, avg_monthly_sales, repair_qty, legacy_sku'
+export const PRODUCT_COLUMNS = 'id, sku, barcode, name, category, unit, reorder_point, active, on_hand, image_path, location, avg_monthly_sales, repair_qty, legacy_sku, subcategory'
 export const MOVEMENT_COLUMNS =
   'id, product_id, type, quantity, movement_date, note, created_by, created_at, ' +
   'product:products(name, sku, unit, category), recorder:profiles(display_name)'
@@ -19,6 +19,8 @@ export function toProduct(row) {
     barcode: row.barcode,
     name: row.name,
     category: row.category,
+    // หมวดย่อย ('' = ไม่ระบุ) ใช้กับสินค้าออนไลน์และอะไหล่
+    subcategory: row.subcategory ?? '',
     unit: row.unit,
     reorderPoint: toNumber(row.reorder_point),
     active: row.active,
@@ -45,6 +47,8 @@ export function toProductRow(product) {
     barcode: barcode || null,
     name: trimText(product.name),
     category: trimText(product.category),
+    // ไม่ส่งมา = ไม่แก้ค่าเดิม (เช่น นำเข้าจากไฟล์)
+    ...(product.subcategory === undefined ? {} : { subcategory: trimText(product.subcategory) }),
     unit: trimText(product.unit),
     reorder_point: toNumber(product.reorderPoint),
     location: location || null,

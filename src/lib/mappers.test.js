@@ -25,6 +25,7 @@ describe('toProduct', () => {
       barcode: null,
       name: 'น้ำดื่ม',
       category: 'เครื่องดื่ม',
+      subcategory: '',
       unit: 'ขวด',
       reorderPoint: 5,
       active: true,

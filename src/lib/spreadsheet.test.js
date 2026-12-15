@@ -35,6 +35,7 @@ describe('productSheet', () => {
       'บาร์โค้ด',
       'ชื่อสินค้า',
       'หมวดหมู่',
+      'หมวดย่อย',
       'หน่วย',
       'โลเคชั่น',
       'คงเหลือ (ของดี)',
@@ -55,15 +56,16 @@ describe('productSheet', () => {
 
   it('จำนวนเป็นตัวเลข และสถานะเป็นข้อความไทย', () => {
     const [, first, second] = productSheet(products)
-    expect(first[6]).toMatchObject({ value: 4, type: Number })
-    expect(first[7]).toMatchObject({ value: 3, type: Number })
-    expect(first[8]).toMatchObject({ value: 10, type: Number })
-    expect(first[9]).toMatchObject({ value: 12.5, type: Number })
-    expect(values(first).slice(10)).toEqual(['ใกล้หมด', 'ใช้งาน'])
-    expect(second[6].value).toBe(2.5)
-    expect(second[7].value).toBe(0)
-    expect(second[9]).toMatchObject({ value: '', type: String })
-    expect(values(second).slice(10)).toEqual(['ปกติ', 'ปิดใช้งาน'])
+    expect(first[4]).toMatchObject({ value: '', type: String })
+    expect(first[7]).toMatchObject({ value: 4, type: Number })
+    expect(first[8]).toMatchObject({ value: 3, type: Number })
+    expect(first[9]).toMatchObject({ value: 10, type: Number })
+    expect(first[10]).toMatchObject({ value: 12.5, type: Number })
+    expect(values(first).slice(11)).toEqual(['ใกล้หมด', 'ใช้งาน'])
+    expect(second[7].value).toBe(2.5)
+    expect(second[8].value).toBe(0)
+    expect(second[10]).toMatchObject({ value: '', type: String })
+    expect(values(second).slice(11)).toEqual(['ปกติ', 'ปิดใช้งาน'])
   })
 
   it('ไม่มีบาร์โค้ด เป็นช่องว่าง', () => {

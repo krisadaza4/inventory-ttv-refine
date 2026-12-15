@@ -221,11 +221,12 @@ export function listUnits(products) {
 }
 
 // กรองหลายเงื่อนไขพร้อมกัน ค่าว่างหมายถึงไม่กรองช่องนั้น
-// filters: { category, status, location (NO_LOCATION = ไม่ระบุ), unit, repairOnly }
+// filters: { category, subcategory, status, location (NO_LOCATION = ไม่ระบุ), unit, repairOnly }
 export function filterProducts(products, filters = {}) {
-  const { category, status, location, unit, repairOnly } = filters
+  const { category, subcategory, status, location, unit, repairOnly } = filters
   return products.filter((p) => {
     if (category && p.category !== category) return false
+    if (subcategory && (p.subcategory ?? '') !== subcategory) return false
     if (status && getStockStatus(p.onHand, p.reorderPoint) !== status) return false
     if (location) {
       const own = String(p.location ?? '').trim()
@@ -243,7 +244,9 @@ export function sortProducts(products, key, dir) {
   const sign = dir === 'desc' ? -1 : 1
   const value = (p) => {
     if (key === 'status') return STATUS_ORDER.indexOf(getStockStatus(p.onHand, p.reorderPoint))
-    if (key === 'sku' || key === 'name' || key === 'category') return String(p[key] ?? '')
+    // หมวดหมู่เรียงต่อด้วยหมวดย่อย
+    if (key === 'category') return `${p.category ?? ''} ${p.subcategory ?? ''}`
+    if (key === 'sku' || key === 'name') return String(p[key] ?? '')
     return p[key] === null || p[key] === undefined ? null : Number(p[key])
   }
   return [...products].sort((a, b) => {

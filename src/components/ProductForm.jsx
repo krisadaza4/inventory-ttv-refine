@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { formatQuantity } from '../lib/numberFormat.js'
 import { checkImageFile, resizeImage } from '../lib/productImages.js'
 import { validateProduct } from '../lib/stockRules.js'
+import { SUBCATEGORIES, hasSubcategories } from '../lib/subcategory.js'
 import ProductThumb from './ProductThumb.jsx'
 
 const EMPTY = {
@@ -9,6 +10,7 @@ const EMPTY = {
   barcode: '',
   name: '',
   category: '',
+  subcategory: '',
   unit: '',
   location: '',
   reorderPoint: '0',
@@ -62,6 +64,7 @@ const toFields = (product) =>
         barcode: product.barcode ?? '',
         name: product.name,
         category: product.category,
+        subcategory: product.subcategory ?? '',
         unit: product.unit,
         location: product.location ?? '',
         reorderPoint: String(product.reorderPoint),
@@ -109,6 +112,8 @@ export default function ProductForm({
     setBusy(true)
     const { id, error } = await repository.saveProduct({
       ...fields,
+      // หมวดที่ไม่มีหมวดย่อย ล้างค่าที่เคยเลือกไว้
+      subcategory: hasSubcategories(fields.category) ? fields.subcategory : '',
       id: product?.id,
     })
     if (error) {
@@ -181,52 +186,77 @@ export default function ProductForm({
 
       <div className="panel-body form-grid compact">
         {FIELDS.map((f) => (
-          <div key={f.key} className="form-row">
-            <label className={f.required ? 'req' : undefined} htmlFor={`product-${f.key}`}>
-              {f.label}
-            </label>
-            <div>
-              {f.key === 'category' && categories.length > 0 && (
-                <select
-                  id={typingCategory ? undefined : 'product-category'}
-                  aria-label={typingCategory ? 'เลือกหมวดหมู่' : undefined}
-                  value={typingCategory ? NEW_CATEGORY : fields.category}
-                  onChange={(e) => {
-                    const typing = e.target.value === NEW_CATEGORY
-                    setTypingCategory(typing)
-                    setFields((current) => ({
-                      ...current,
-                      category: typing ? '' : e.target.value,
-                    }))
-                  }}
-                  aria-invalid={Boolean(errors.category)}
-                >
-                  {!typingCategory && !categories.includes(fields.category) && (
-                    <option value={fields.category}>{fields.category || 'เลือกหมวดหมู่'}</option>
-                  )}
-                  {categories.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                  <option value={NEW_CATEGORY}>+ เพิ่มหมวดหมู่ใหม่…</option>
-                </select>
-              )}
-              {(f.key !== 'category' || typingCategory) && (
-                <input
-                  id={`product-${f.key}`}
-                  className={f.key === 'category' && categories.length > 0 ? 'category-new' : f.className}
-                  placeholder={f.key === 'category' ? 'พิมพ์หมวดหมู่ใหม่ เช่น เครื่องดื่ม' : f.placeholder}
-                  inputMode={f.inputMode}
-                  value={fields[f.key]}
-                  onChange={set(f.key)}
-                  aria-invalid={Boolean(errors[f.key])}
-                />
-              )}
-              {f.hint && <div className="hint">{f.hint}</div>}
-              {errors[f.key] && <div className="err">{errors[f.key]}</div>}
+          <Fragment key={f.key}>
+            <div className="form-row">
+              <label className={f.required ? 'req' : undefined} htmlFor={`product-${f.key}`}>
+                {f.label}
+              </label>
+              <div>
+                {f.key === 'category' && categories.length > 0 && (
+                  <select
+                    id={typingCategory ? undefined : 'product-category'}
+                    aria-label={typingCategory ? 'เลือกหมวดหมู่' : undefined}
+                    value={typingCategory ? NEW_CATEGORY : fields.category}
+                    onChange={(e) => {
+                      const typing = e.target.value === NEW_CATEGORY
+                      setTypingCategory(typing)
+                      setFields((current) => ({
+                        ...current,
+                        category: typing ? '' : e.target.value,
+                      }))
+                    }}
+                    aria-invalid={Boolean(errors.category)}
+                  >
+                    {!typingCategory && !categories.includes(fields.category) && (
+                      <option value={fields.category}>{fields.category || 'เลือกหมวดหมู่'}</option>
+                    )}
+                    {categories.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                    <option value={NEW_CATEGORY}>+ เพิ่มหมวดหมู่ใหม่…</option>
+                  </select>
+                )}
+                {(f.key !== 'category' || typingCategory) && (
+                  <input
+                    id={`product-${f.key}`}
+                    className={f.key === 'category' && categories.length > 0 ? 'category-new' : f.className}
+                    placeholder={f.key === 'category' ? 'พิมพ์หมวดหมู่ใหม่ เช่น เครื่องดื่ม' : f.placeholder}
+                    inputMode={f.inputMode}
+                    value={fields[f.key]}
+                    onChange={set(f.key)}
+                    aria-invalid={Boolean(errors[f.key])}
+                  />
+                )}
+                {f.hint && <div className="hint">{f.hint}</div>}
+                {errors[f.key] && <div className="err">{errors[f.key]}</div>}
+              </div>
             </div>
-          </div>
+            {f.key === 'category' && hasSubcategories(fields.category) && (
+              <div className="form-row">
+                <label htmlFor="product-subcategory">หมวดย่อย</label>
+                <div>
+                  <select
+                    id="product-subcategory"
+                    value={fields.subcategory}
+                    onChange={(e) => setFields((current) => ({ ...current, subcategory: e.target.value }))}
+                  >
+                    <option value="">ไม่ระบุ</option>
+                    {fields.subcategory && !SUBCATEGORIES.includes(fields.subcategory) && (
+                      <option value={fields.subcategory}>{fields.subcategory}</option>
+                    )}
+                    {SUBCATEGORIES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="hint">ประเภทสินค้า อะไหล่เลือกตามเครื่องที่ใช้</div>
+                </div>
+              </div>
+            )}
+          </Fragment>
         ))}
 
         <div className="form-row">

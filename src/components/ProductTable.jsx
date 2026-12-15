@@ -4,6 +4,7 @@ import ProductThumb from './ProductThumb.jsx'
 import { cellKey } from '../lib/shelf.js'
 import SortHead from './SortHead.jsx'
 import StockBadge from './StockBadge.jsx'
+import { categoryLabel } from '../lib/subcategory.js'
 
 // บรรทัด "ที่เก็บ": ตำแหน่งในผังก่อน ไม่มีในผังแสดงค่า location เดิม
 function ShelfLocation({ product, placements, onOpenShelf }) {
@@ -90,10 +91,11 @@ export default function ProductTable({ products, imageUrls, onMove, sort, onSort
                 {/* มือถือไม่มีคอลัมน์รหัส แสดงรหัสบรรทัดแรกเหนือชื่อ */}
                 {p.name !== p.sku && <div className="mono show-sm sku-first">{p.sku}</div>}
                 <span className="product-name">{p.name}</span>
+                {p.subcategory && <div className="sub show-sm">{p.subcategory}</div>}
                 {p.barcode && <div className="sub mono">{p.barcode}</div>}
                 <ShelfLocation product={p} placements={placementsByProduct?.get(p.id)} onOpenShelf={onOpenShelf} />
               </td>
-              <td className="hide-sm dim">{p.category}</td>
+              <td className="hide-sm dim">{categoryLabel(p)}</td>
               {/* คอลัมน์คงเหลือไฮไลท์ให้นำสายตา ตัวเลขใช้สีตามสถานะ (ใกล้หมด / หมด) */}
               <td className={`num col-stock stock-${getStockStatus(p.onHand, p.reorderPoint)}`}>
                 <b>{formatQuantity(p.onHand)}</b>
