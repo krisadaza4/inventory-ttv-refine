@@ -621,6 +621,11 @@ th.num {
   color: var(--muted);
 }
 
+/* ตารางสินค้า: ชื่อสินค้าสีเทาเหมือนหมวดหมู่ */
+.product-table .product-name {
+  color: var(--muted);
+}
+
 /* มือถือ: รหัสสินค้าบรรทัดแรกเหนือชื่อในตารางสินค้า */
 .sku-first {
   font-weight: 700;
@@ -1180,7 +1185,6 @@ a.tb-btn {
 
   .product-table .product-name {
     font-size: 12px;
-    color: var(--muted);
   }
 
   .stats {
