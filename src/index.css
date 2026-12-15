@@ -1173,6 +1173,16 @@ a.tb-btn {
     display: block;
   }
 
+  /* ตารางสินค้าบนมือถือ: รหัสใหญ่ขึ้น ชื่อสินค้าเล็กลง */
+  .product-table .sku-first {
+    font-size: 14px;
+  }
+
+  .product-table .product-name {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
   .stats {
     gap: 8px;
   }

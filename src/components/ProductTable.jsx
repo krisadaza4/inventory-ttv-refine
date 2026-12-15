@@ -89,7 +89,7 @@ export default function ProductTable({ products, imageUrls, onMove, sort, onSort
               <td>
                 {/* มือถือไม่มีคอลัมน์รหัส แสดงรหัสบรรทัดแรกเหนือชื่อ */}
                 {p.name !== p.sku && <div className="mono show-sm sku-first">{p.sku}</div>}
-                {p.name}
+                <span className="product-name">{p.name}</span>
                 {p.barcode && <div className="sub mono">{p.barcode}</div>}
                 <ShelfLocation product={p} placements={placementsByProduct?.get(p.id)} onOpenShelf={onOpenShelf} />
               </td>
