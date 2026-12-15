@@ -41,7 +41,7 @@ export default function ProductTable({ products, imageUrls, onMove, sort, onSort
               รหัส
             </SortHead>
             <SortHead sortKey="name" {...head}>
-              ชื่อสินค้า
+              <span className="show-sm">รหัส / </span>ชื่อสินค้า
             </SortHead>
             <SortHead sortKey="category" className="hide-sm" {...head}>
               หมวดหมู่
@@ -87,8 +87,9 @@ export default function ProductTable({ products, imageUrls, onMove, sort, onSort
               </td>
               <td className="mono hide-sm">{p.sku}</td>
               <td>
+                {/* มือถือไม่มีคอลัมน์รหัส แสดงรหัสบรรทัดแรกเหนือชื่อ */}
+                {p.name !== p.sku && <div className="mono show-sm sku-first">{p.sku}</div>}
                 {p.name}
-                {p.name !== p.sku && <div className="sub mono show-sm">{p.sku}</div>}
                 {p.barcode && <div className="sub mono">{p.barcode}</div>}
                 <ShelfLocation product={p} placements={placementsByProduct?.get(p.id)} onOpenShelf={onOpenShelf} />
               </td>

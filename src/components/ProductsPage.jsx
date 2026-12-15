@@ -29,7 +29,8 @@ const NO_FILTERS = {
   unit: '',
   repairOnly: false,
 }
-const DEFAULT_SORT = { key: 'status', dir: 'asc' }
+// ค่าเริ่มต้นเรียงตามรหัสสินค้า (SKU) ก → ฮ ทั้งจอคอมและมือถือ
+const DEFAULT_SORT = { key: 'sku', dir: 'asc' }
 
 // กดหัวคอลัมน์ครั้งแรก: ข้อความและสถานะเรียง ก → ฮ / หมด → ปกติ ตัวเลขเริ่มจากมาก → น้อย
 const TEXT_KEYS = ['status', 'sku', 'name', 'category']

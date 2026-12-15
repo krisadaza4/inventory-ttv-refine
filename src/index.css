@@ -621,6 +621,13 @@ th.num {
   color: var(--muted);
 }
 
+/* มือถือ: รหัสสินค้าบรรทัดแรกเหนือชื่อในตารางสินค้า */
+.sku-first {
+  font-weight: 700;
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+
 td.actions {
   white-space: nowrap;
 }
