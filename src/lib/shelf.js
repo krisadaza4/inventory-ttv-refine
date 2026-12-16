@@ -1,3 +1,5 @@
+import { matchesSearch, searchKey } from './searchText.js'
+
 // ผังชั้นวางสินค้า (supabase/migration_shelf_map.sql, docs/shelf-map-plan.md)
 // รหัสช่อง = โซน-คอลัมน์-ชั้น เช่น A-01-6 (คอลัมน์ 2 หลักเสมอ ชั้น 1 = ล่างสุด)
 
@@ -224,10 +226,9 @@ export function quantityGap(product, list) {
 
 const normalize = (text) => String(text ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
 
+// ไม่สนเครื่องหมาย - เหมือนช่องค้นหาอื่น (พิมพ์ AP001 เจอ AP-001)
 function matchesQuery(product, query) {
-  const text = normalize(query)
-  if (!text) return true
-  return [product.sku, product.name, product.barcode].some((field) => normalize(field).includes(text))
+  return matchesSearch([product.sku, product.name, product.barcode], query)
 }
 
 // ตาราง "สรุปทั้งหมด": สินค้าที่อยู่ในผัง เรียงตามรหัส
@@ -245,7 +246,7 @@ export function summarizeShelf(products, placements, query = '') {
 // ช่องที่มีสินค้าตรงกับคำค้น
 export function matchingCells(products, placements, query) {
   const keys = new Set()
-  if (!normalize(query)) return keys
+  if (!searchKey(query)) return keys
   const hit = new Set(products.filter((p) => matchesQuery(p, query)).map((p) => p.id))
   for (const p of placements) if (hit.has(p.productId)) keys.add(cellKey(p))
   return keys

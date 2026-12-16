@@ -4,6 +4,7 @@ import { normalizeSku } from '../lib/pdfIssue.js'
 import { searchProducts } from '../lib/stockRules.js'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import ProductDialog from './ProductDialog.jsx'
+import { matchesSearch, searchKey } from '../lib/searchText.js'
 
 const MAX_PICKS = 8
 
@@ -39,9 +40,8 @@ export default function BundleManager({ allProducts, repository, onClose }) {
 
   const byId = new Map(allProducts.map((p) => [p.id, p]))
   const active = allProducts.filter((p) => p.active !== false)
-  const q = normalizeSku(query)
-  const shownBundles = q
-    ? bundles.filter((b) => normalizeSku(b.sku).includes(q) || normalizeSku(bundleSummary(b, byId)).includes(q))
+  const shownBundles = searchKey(query)
+    ? bundles.filter((b) => matchesSearch([b.sku, bundleSummary(b, byId)], query))
     : bundles
 
   const inEditor = new Set(editing?.items.map((i) => i.productId) ?? [])

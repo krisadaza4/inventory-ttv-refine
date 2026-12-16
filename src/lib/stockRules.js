@@ -1,5 +1,6 @@
 import { toIsoDate } from './dateFormat.js'
 import { canAdjust, canRecordMovements, canWriteOff } from './roles.js'
+import { matchesSearch, searchKey } from './searchText.js'
 
 export const MOVEMENT_TYPE = {
   IN: 'in',
@@ -179,13 +180,10 @@ export function validateMovement(movement, stock, role, today = toIsoDate(new Da
   return errors
 }
 
-// ค้นจากชื่อ รหัส หรือบาร์โค้ด ไม่สนตัวพิมพ์เล็กใหญ่ คำค้นว่างคืนทั้งหมด
+// ค้นจากชื่อ รหัส บาร์โค้ด หรือโลเคชั่น ไม่สนตัวพิมพ์เล็กใหญ่และเครื่องหมาย - คำค้นว่างคืนทั้งหมด
 export function searchProducts(products, query) {
-  const text = String(query ?? '').trim().toLowerCase()
-  if (!text) return products
-  return products.filter((p) =>
-    [p.name, p.sku, p.barcode, p.location].some((field) => String(field ?? '').toLowerCase().includes(text)),
-  )
+  if (!searchKey(query)) return products
+  return products.filter((p) => matchesSearch([p.name, p.sku, p.barcode, p.location], query))
 }
 
 // ไม่เลือกหมวดหมู่คืนทั้งหมด
