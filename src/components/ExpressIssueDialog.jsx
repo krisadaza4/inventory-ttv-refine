@@ -61,50 +61,56 @@ function ProductPicker({ row, products, value, onChange, disabled }) {
   )
 }
 
-// เลือกแบบสินค้าของรหัสที่ต้องเลือกทุกครั้ง (เช่น KB5A02 → -K / -C, KB5A02VA → เตา + วาล์ว -K / -C) แบ่งจำนวนได้
+// เลือกแบบสินค้าของรหัสที่ต้องเลือกทุกครั้ง ชิ้นส่วนละ 1 ช่อง แบ่งจำนวนได้
+// เช่น KB5A02 → เตา -K / -C, KB5A02VA → เตา -K / -C และวาล์ว -K / -C เลือกแยกกัน
 function ChoicePicker({ row, byId, pick, onChange, disabled }) {
-  const options = row.resolution.options
-    .map((o) => {
-      const parts = o.parts.map((id) => byId.get(id))
-      if (!parts.every(Boolean)) return null
-      const sku = parts.map((p) => p.sku).join(' + ')
-      const label = parts.length === 1 ? `${sku} · ${parts[0].name} (คงเหลือ ${formatQuantity(parts[0].onHand)})` : `${sku} (คงเหลือ ${parts.map((p) => formatQuantity(p.onHand)).join(' / ')})`
-      return { id: o.id, sku, label }
-    })
-    .filter(Boolean)
+  const choices = pick.choices ?? []
+  const setChoice = (index, next) => {
+    const nextChoices = row.resolution.groups.map((_, i) => (i === index ? next : (choices[i] ?? { productId: '', split: {} })))
+    onChange({ ...pick, choices: nextChoices })
+  }
   return (
     <div className="express-picker">
-      <select
-        aria-label={`เลือกแบบสินค้าสำหรับ ${row.code}`}
-        value={pick.productId}
-        onChange={(e) => onChange({ ...pick, productId: e.target.value })}
-        disabled={disabled}
-      >
-        <option value="">— เลือกแบบ —</option>
-        {options.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.label}
-          </option>
-        ))}
-        {options.length > 1 && <option value={PICK_SPLIT}>แบ่งจำนวน ({options.map((p) => p.sku).join(' / ')})</option>}
-      </select>
-      {pick.productId === PICK_SPLIT && (
-        <div className="express-split">
-          {options.map((p) => (
-            <label key={p.id}>
-              <span className="mono">{p.sku}</span>
-              <input
-                className="qty-input"
-                inputMode="decimal"
-                aria-label={`จำนวน ${p.sku} สำหรับ ${row.invoiceNo}`}
-                value={pick.split[p.id] ?? ''}
-                onChange={(e) => onChange({ ...pick, split: { ...pick.split, [p.id]: e.target.value } })}
-                disabled={disabled}
-              />
-            </label>
-          ))}
-        </div>
-      )}
+      {row.resolution.groups.map((ids, index) => {
+        const options = ids.map((id) => byId.get(id)).filter(Boolean)
+        const choice = choices[index] ?? { productId: '', split: {} }
+        const base = options[0]?.sku.split('-')[0] ?? row.code
+        return (
+          <div key={index} className="express-choice">
+            <select
+              aria-label={`เลือกแบบ ${base} สำหรับ ${row.code}`}
+              value={choice.productId}
+              onChange={(e) => setChoice(index, { ...choice, productId: e.target.value })}
+              disabled={disabled}
+            >
+              <option value="">— เลือกแบบ {base} —</option>
+              {options.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.sku} · {p.name} (คงเหลือ {formatQuantity(p.onHand)})
+                </option>
+              ))}
+              {options.length > 1 && <option value={PICK_SPLIT}>แบ่งจำนวน ({options.map((p) => p.sku).join(' + ')})</option>}
+            </select>
+            {choice.productId === PICK_SPLIT && (
+              <div className="express-split">
+                {options.map((p) => (
+                  <label key={p.id}>
+                    <span className="mono">{p.sku}</span>
+                    <input
+                      className="qty-input"
+                      inputMode="decimal"
+                      aria-label={`จำนวน ${p.sku} สำหรับ ${row.invoiceNo}`}
+                      value={choice.split?.[p.id] ?? ''}
+                      onChange={(e) => setChoice(index, { ...choice, split: { ...choice.split, [p.id]: e.target.value } })}
+                      disabled={disabled}
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }

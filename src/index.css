@@ -4160,6 +4160,11 @@ button.shelf-code.golden {
   min-width: 0;
   max-width: 420px;
 }
+.express-choice {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
 .express-split {
   display: flex;
   flex-wrap: wrap;

@@ -74,13 +74,7 @@ describe('อ่านไฟล์ CSV ใบกำกับของ Express', 
 
 describe('จับคู่รหัส Express กับสินค้า', () => {
   it('KB5A02 ต้องเลือก -K หรือ -C ทุกครั้ง', () => {
-    expect(resolveCode('KB5A02', context)).toEqual({
-      kind: RESOLUTION.CHOICE,
-      options: [
-        { id: 'k', parts: ['k'] },
-        { id: 'c', parts: ['c'] },
-      ],
-    })
+    expect(resolveCode('KB5A02', context)).toEqual({ kind: RESOLUTION.CHOICE, groups: [['k', 'c']] })
   })
   it('C30A เป็นชุด แตกเป็น C30-A01 + IC30A', () => {
     expect(resolveCode('C30A', context).kind).toBe(RESOLUTION.BUNDLE)
@@ -110,9 +104,9 @@ describe('วางแผนและตรวจการเบิก', () => {
     const plan = planExpressIssue(invoices.filter((i) => i.invoiceNo === 'NV6912063'), context)
     const row = plan.rows.find((r) => r.code === 'KB5A02')
     const only = [row]
-    const wrong = buildExpressIssue(only, { [row.key]: { productId: PICK_SPLIT, split: { k: '3', c: '1' } } }, products, 'staff', '2026-12-16')
+    const wrong = buildExpressIssue(only, { [row.key]: { choices: [{ productId: PICK_SPLIT, split: { k: '3', c: '1' } }] } }, products, 'staff', '2026-12-16')
     expect(wrong.errors[row.key]).toMatch('ต้องเท่ากับ 5')
-    const ok = buildExpressIssue(only, { [row.key]: { productId: PICK_SPLIT, split: { k: '3', c: '2' } } }, products, 'staff', '2026-12-16')
+    const ok = buildExpressIssue(only, { [row.key]: { choices: [{ productId: PICK_SPLIT, split: { k: '3', c: '2' } }] } }, products, 'staff', '2026-12-16')
     expect(ok.errors).toEqual({})
     expect(ok.items.map((i) => [i.productId, i.quantity, i.movementDate])).toEqual([
       ['k', 3, '2026-12-12'],
@@ -123,28 +117,45 @@ describe('วางแผนและตรวจการเบิก', () => {
     expect(none.errors[row.key]).toBe('กรุณาเลือกแบบสินค้า')
   })
 
-  it('KB5A02VA เลือก -K / -C แล้วตัดทั้งเตาและวาล์วของเจ้าเดียวกัน แบ่งจำนวนได้', () => {
-    expect(resolveCode('KB5A02VA', context).options).toEqual([
-      { id: 'k', parts: ['k', 'vk'] },
-      { id: 'c', parts: ['c', 'vc'] },
+  it('KB5A02VA เลือกเตา -K/-C และวาล์ว -K/-C แยกกันได้ แต่ละช่องแบ่งจำนวนได้', () => {
+    const resolution = resolveCode('KB5A02VA', context)
+    expect(resolution.groups).toEqual([
+      ['k', 'c'],
+      ['vk', 'vc'],
     ])
-    const row = { key: 'IV1|KB5A02VA', invoiceNo: 'IV1', date: '2026-12-16', customer: '', code: 'KB5A02VA', quantity: 4, resolution: resolveCode('KB5A02VA', context) }
-    const one = buildExpressIssue([row], { [row.key]: { productId: 'c', split: {} } }, products, 'staff', '2026-12-16')
-    expect(one.errors).toEqual({})
-    expect(one.items.map((i) => [i.productId, i.quantity])).toEqual([
+    const row = { key: 'IV1|KB5A02VA', invoiceNo: 'IV1', date: '2026-12-16', customer: '', code: 'KB5A02VA', quantity: 4, resolution }
+    expect(initialPick(row).choices).toHaveLength(2)
+    const mixed = buildExpressIssue([row], { [row.key]: { choices: [{ productId: 'c', split: {} }, { productId: 'vk', split: {} }] } }, products, 'staff', '2026-12-16')
+    expect(mixed.errors).toEqual({})
+    expect(mixed.items.map((i) => [i.productId, i.quantity])).toEqual([
       ['c', 4],
-      ['vc', 4],
+      ['vk', 4],
     ])
-    expect(one.mappings).toEqual([])
-    const split = buildExpressIssue([row], { [row.key]: { productId: PICK_SPLIT, split: { k: '1', c: '3' } } }, products, 'staff', '2026-12-16')
+    expect(mixed.mappings).toEqual([])
+    const half = buildExpressIssue([row], { [row.key]: { choices: [{ productId: 'c', split: {} }] } }, products, 'staff', '2026-12-16')
+    expect(half.errors[row.key]).toBe('กรุณาเลือกแบบสินค้า')
+    const split = buildExpressIssue(
+      [row],
+      { [row.key]: { choices: [{ productId: 'k', split: {} }, { productId: PICK_SPLIT, split: { vk: '1', vc: '3' } }] } },
+      products,
+      'staff',
+      '2026-12-16',
+    )
     expect(split.errors).toEqual({})
     expect(split.items.map((i) => [i.productId, i.quantity])).toEqual([
-      ['k', 1],
+      ['k', 4],
       ['vk', 1],
-      ['c', 3],
       ['vc', 3],
     ])
-    const tooMany = buildExpressIssue([{ ...row, quantity: 11 }], { [row.key]: { productId: 'k', split: {} } }, products, 'staff', '2026-12-16')
+    const badSplit = buildExpressIssue(
+      [row],
+      { [row.key]: { choices: [{ productId: 'k', split: {} }, { productId: PICK_SPLIT, split: { vk: '1', vc: '1' } }] } },
+      products,
+      'staff',
+      '2026-12-16',
+    )
+    expect(badSplit.errors[row.key]).toMatch('ต้องเท่ากับ 4')
+    const tooMany = buildExpressIssue([{ ...row, quantity: 11 }], { [row.key]: { choices: [{ productId: 'k', split: {} }, { productId: 'vk', split: {} }] } }, products, 'staff', '2026-12-16')
     expect(tooMany.errors[row.key]).toMatch('คงเหลือไม่พอ')
   })
 

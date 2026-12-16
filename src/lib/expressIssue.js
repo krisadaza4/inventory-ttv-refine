@@ -11,12 +11,13 @@ import { parseAmount } from './stockRules.js'
 export const EXPRESS_NOTE = 'ขายส่ง'
 
 // รหัส Express ที่มีสินค้าในระบบหลายแบบ ผู้เบิกต้องเลือกทุกครั้ง (แบ่งจำนวนได้)
-// แต่ละแบบ = รายการ SKU ที่ตัดพร้อมกัน 1 ชิ้นต่อ 1 ชุด เช่น KB5A02VA (เตา + วาล์วอลูมิเนียม) ตัดเตาและวาล์วของเจ้าเดียวกัน
+// แต่ละรหัส = รายการชิ้นส่วนที่ตัด 1 ชิ้นต่อ 1 ชุด แต่ละชิ้นเลือกแบบได้อิสระ
+// เช่น KB5A02VA (เตา + วาล์วอลูมิเนียม) เลือกเตา -K/-C และวาล์ว -K/-C แยกกัน
 export const EXPRESS_CHOICES = {
-  KB5A02: [['KB5A02-K'], ['KB5A02-C']],
+  KB5A02: [['KB5A02-K', 'KB5A02-C']],
   KB5A02VA: [
-    ['KB5A02-K', 'VAKB5-K'],
-    ['KB5A02-C', 'VAKB5-C'],
+    ['KB5A02-K', 'KB5A02-C'],
+    ['VAKB5-K', 'VAKB5-C'],
   ],
 }
 
@@ -148,12 +149,11 @@ export function resolveCode(code, { products, bundles = [], mappings = new Map()
   const key = normalizeCode(code)
   const choice = EXPRESS_CHOICES[key]
   if (choice) {
-    // แบบที่ใช้ได้ต้องมีสินค้าครบทุกชิ้น · id ของแบบ = id สินค้าชิ้นแรก
-    const options = choice
-      .map((skus) => skus.map((sku) => products.find((p) => normalizeCode(p.sku) === sku)))
-      .filter((found) => found.every(Boolean))
-      .map((found) => ({ id: found[0].id, parts: found.map((p) => p.id) }))
-    return { kind: RESOLUTION.CHOICE, options }
+    // groups = ชิ้นส่วนละ 1 กลุ่ม แต่ละกลุ่มคือ id สินค้าที่เลือกได้
+    const groups = choice.map((skus) =>
+      skus.map((sku) => products.find((p) => normalizeCode(p.sku) === sku)).filter(Boolean).map((p) => p.id),
+    )
+    return { kind: RESOLUTION.CHOICE, groups }
   }
   const exact = products.find((p) => normalizeCode(p.sku) === key) ?? products.find((p) => p.legacySku && normalizeCode(p.legacySku) === key)
   if (exact && !(exact.onHand <= 0 && bundles.some((b) => normalizeCode(b.sku) === key))) {
@@ -211,8 +211,10 @@ export function planExpressIssue(invoices, context, issuedKeys = new Set()) {
 }
 
 // ค่าเริ่มต้นของตัวเลือกแต่ละแถว: { productId, split: { [productId]: ข้อความจำนวน } }
+// รหัสที่ต้องเลือกทุกครั้ง: { choices: [{ productId, split }] } ชิ้นส่วนละ 1 ตัวเลือก
 export function initialPick(row) {
   const r = row.resolution
+  if (r.kind === RESOLUTION.CHOICE) return { productId: '', split: {}, choices: r.groups.map(() => ({ productId: '', split: {} })) }
   if (r.kind === RESOLUTION.EXACT || r.kind === RESOLUTION.MAPPED || r.kind === RESOLUTION.GUESS) return { productId: r.productId, split: {} }
   return { productId: '', split: {} }
 }
@@ -221,6 +223,31 @@ export function expressNote(row, bundle = null) {
   const parts = [EXPRESS_NOTE, row.invoiceNo, row.customer].filter(Boolean).join(' ')
   const note = bundle ? `${parts} (ชุด ${bundle})` : parts
   return note.length <= ISSUE_NOTE_MAX ? note : `${note.slice(0, ISSUE_NOTE_MAX - 1)}…`
+}
+
+// ชิ้นส่วนที่ตัดจากรหัสที่ต้องเลือกทุกครั้ง (เพิ่มลง parts) คืนข้อความผิดพลาด หรือ null
+function choiceParts(groups, choices, quantity, parts) {
+  for (let i = 0; i < groups.length; i += 1) {
+    const options = groups[i]
+    const choice = choices[i] ?? { productId: '', split: {} }
+    if (choice.productId === PICK_SPLIT) {
+      let sum = 0
+      for (const id of options) {
+        const text = String(choice.split?.[id] ?? '').trim()
+        if (text === '' || text === '0') continue
+        const amount = parseAmount(text)
+        if (amount === null || amount <= 0) return 'จำนวนต้องเป็นตัวเลขมากกว่า 0'
+        sum += amount
+        parts.push({ productId: id, quantity: amount })
+      }
+      if (Math.round(sum * 100) !== Math.round(quantity * 100)) return `จำนวนที่แบ่งรวมกันต้องเท่ากับ ${quantity} (ตอนนี้ ${sum})`
+    } else if (options.includes(choice.productId)) {
+      parts.push({ productId: choice.productId, quantity })
+    } else {
+      return 'กรุณาเลือกแบบสินค้า'
+    }
+  }
+  return null
 }
 
 // รวมเป็นรายการที่จะส่ง และตรวจทุกแถว
@@ -269,35 +296,12 @@ export function buildExpressIssue(rows, picks, products, role, today) {
       parts = r.items.map((item) => ({ productId: item.productId, quantity: row.quantity * item.quantity }))
     } else if (pick.productId === PICK_SKIP && r.kind !== RESOLUTION.CHOICE) {
       parts = []
-    } else if (r.kind === RESOLUTION.CHOICE && pick.productId === PICK_SPLIT) {
-      let sum = 0
-      let bad = false
-      for (const option of r.options) {
-        const text = String(pick.split[option.id] ?? '').trim()
-        if (text === '' || text === '0') continue
-        const amount = parseAmount(text)
-        if (amount === null || amount <= 0) {
-          bad = true
-          break
-        }
-        sum += amount
-        for (const id of option.parts) parts.push({ productId: id, quantity: amount })
-      }
-      if (bad) {
-        fail('จำนวนต้องเป็นตัวเลขมากกว่า 0')
-        continue
-      }
-      if (Math.round(sum * 100) !== Math.round(row.quantity * 100)) {
-        fail(`จำนวนที่แบ่งรวมกันต้องเท่ากับ ${row.quantity} (ตอนนี้ ${sum})`)
-        continue
-      }
     } else if (r.kind === RESOLUTION.CHOICE) {
-      const option = r.options.find((o) => o.id === pick.productId)
-      if (!option) {
-        fail('กรุณาเลือกแบบสินค้า')
+      const message = choiceParts(r.groups, pick.choices ?? [], row.quantity, parts)
+      if (message) {
+        fail(message)
         continue
       }
-      parts = option.parts.map((id) => ({ productId: id, quantity: row.quantity }))
     } else if (pick.productId && byId.has(pick.productId)) {
       parts = [{ productId: pick.productId, quantity: row.quantity }]
     } else {
