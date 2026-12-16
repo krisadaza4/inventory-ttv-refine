@@ -119,7 +119,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const isBlank = (value) => String(value ?? '').trim() === ''
 
 // คืนตัวเลข หรือ null ถ้าไม่ใช่ตัวเลขทศนิยม ≤ 2 ตำแหน่ง
-function parseAmount(value) {
+export function parseAmount(value) {
   const text = String(value ?? '').trim()
   if (!DECIMAL_2.test(text)) return null
   const amount = Number(text)

@@ -4144,3 +4144,49 @@ button.shelf-code.golden {
     font-size: 14px;
   }
 }
+
+/* เบิกออกจาก CSV (Express) */
+.express-summary {
+  margin: 0;
+}
+.express-picker {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.express-picker select,
+.express-search {
+  width: 100%;
+  min-width: 0;
+  max-width: 420px;
+}
+.express-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.express-split label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.express-split .qty-input {
+  width: 80px;
+}
+.express-tag {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  background: var(--accent-bg);
+  color: var(--primary);
+}
+.express-table td.cell-wide {
+  min-width: 260px;
+}
+@media (max-width: 767px) {
+  .express-table td.cell-wide {
+    min-width: 0;
+  }
+}

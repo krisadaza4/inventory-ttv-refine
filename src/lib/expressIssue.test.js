@@ -1,0 +1,161 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import {
+  PICK_SKIP,
+  PICK_SPLIT,
+  RESOLUTION,
+  buildExpressIssue,
+  decodeExpressCsv,
+  expressNote,
+  initialPick,
+  lineKey,
+  parseCsv,
+  parseInvoiceReport,
+  planExpressIssue,
+  resolveCode,
+  thaiDateToIso,
+} from './expressIssue.js'
+
+const readFixture = () => {
+  const buffer = readFileSync(new URL('./__fixtures__/express-invoice.csv', import.meta.url))
+  return parseInvoiceReport(parseCsv(decodeExpressCsv(buffer)))
+}
+
+const products = [
+  { id: 'k', sku: 'KB5A02-K', onHand: 10 },
+  { id: 'c', sku: 'KB5A02-C', onHand: 10 },
+  { id: 'kb10', sku: 'KB10A (เตาครบชุด)', onHand: 10 },
+  { id: 'kb10lid', sku: 'KB10A-A02 (ฝาทอง)', onHand: 10 },
+  { id: 'pan', sku: 'C30-A01', onHand: 100 },
+  { id: 'ic30', sku: 'IC30A', onHand: 100 },
+  { id: 'kb7a', sku: 'KB7A (เตาครบชุด)', onHand: 300 },
+]
+const bundles = [{ sku: 'C30A', items: [{ productId: 'pan', quantity: 1 }, { productId: 'ic30', quantity: 1 }] }]
+const context = { products, bundles, mappings: new Map() }
+
+describe('อ่านไฟล์ CSV ใบกำกับของ Express', () => {
+  it('อ่านไฟล์จริง (Windows-874) ได้ทุกใบและทุกรายการ', () => {
+    const { invoices, error } = readFixture()
+    expect(error).toBeNull()
+    expect(invoices.map((i) => [i.invoiceNo, i.date, i.customer, i.lines.length])).toEqual([
+      ['NV6912061', '2026-12-12', 'ลูกค้า ก', 1],
+      ['NV6912062', '2026-12-12', 'ลูกค้า ข', 2],
+      ['NV6912063', '2026-12-12', 'ลูกค้า ข', 6],
+      ['NV6912064', '2026-12-12', 'ลูกค้า ค', 1],
+    ])
+    expect(invoices[1].lines).toEqual([
+      { code: 'C30A', description: 'เตาC30', quantity: 50, unit: 'ชุด' },
+      { code: 'IC30A', description: 'ไส้C30', quantity: 50, unit: 'PCS.' },
+    ])
+  })
+
+  it('ไฟล์อื่นที่ไม่ใช่รายงานใบกำกับ แจ้งข้อผิดพลาด', () => {
+    expect(parseInvoiceReport([['a', 'b']]).error).toBeTruthy()
+  })
+
+  it('ใบที่มี * นำหน้า (ยกเลิก) ไม่ถูกเบิก', () => {
+    const rows = [
+      ['', 'รายงานใบกำกับสินค้า'],
+      ['', '*12/12/2569', '', 'NV1', 'ก'],
+      ['', '', '', '', '', '', '1', 'IC30A', 'ไส้', '2', 'PCS.'],
+    ]
+    const { invoices } = parseInvoiceReport(rows)
+    expect(invoices[0].cancelled).toBe(true)
+    expect(planExpressIssue(invoices, context).rows).toEqual([])
+  })
+
+  it('แปลงวันที่ พ.ศ. เป็น ISO', () => {
+    expect(thaiDateToIso('12/12/2569')).toBe('2026-12-12')
+    expect(thaiDateToIso('31/02/2569')).toBeNull()
+  })
+})
+
+describe('จับคู่รหัส Express กับสินค้า', () => {
+  it('KB5A02 ต้องเลือก -K หรือ -C ทุกครั้ง', () => {
+    expect(resolveCode('KB5A02', context)).toEqual({ kind: RESOLUTION.CHOICE, options: ['k', 'c'] })
+  })
+  it('C30A เป็นชุด แตกเป็น C30-A01 + IC30A', () => {
+    expect(resolveCode('C30A', context).kind).toBe(RESOLUTION.BUNDLE)
+  })
+  it('รหัสตรง และเดาจากรหัสที่ขึ้นต้นตรงกัน (ไม่สับสนกับ KB10A-A02)', () => {
+    expect(resolveCode('IC30A', context)).toEqual({ kind: RESOLUTION.EXACT, productId: 'ic30' })
+    expect(resolveCode('KB10A', context)).toEqual({ kind: RESOLUTION.GUESS, productId: 'kb10' })
+  })
+  it('เดาไม่ได้ต้องเลือกเอง เลือกแล้วจำไว้ใช้ครั้งต่อไป', () => {
+    expect(resolveCode('KB7', context)).toEqual({ kind: RESOLUTION.UNKNOWN, candidates: [] })
+    const mappings = new Map([['KB7', 'kb7a'], ['VAT', null]])
+    expect(resolveCode('KB7', { ...context, mappings })).toEqual({ kind: RESOLUTION.MAPPED, productId: 'kb7a' })
+    expect(resolveCode('VAT', { ...context, mappings })).toEqual({ kind: RESOLUTION.MAPPED, productId: PICK_SKIP })
+  })
+})
+
+describe('วางแผนและตรวจการเบิก', () => {
+  const { invoices } = readFixture()
+
+  it('ข้ามรายการที่เคยเบิกแล้ว (เลขใบกำกับ + รหัส)', () => {
+    const plan = planExpressIssue(invoices, context, new Set([lineKey('NV6912061', 'KB7')]))
+    expect(plan.skipped.map((s) => s.code)).toEqual(['KB7'])
+    expect(plan.rows).toHaveLength(9)
+  })
+
+  it('แบ่ง KB5A02 เป็น -K และ -C ได้ รวมต้องเท่าจำนวนในใบ', () => {
+    const plan = planExpressIssue(invoices.filter((i) => i.invoiceNo === 'NV6912063'), context)
+    const row = plan.rows.find((r) => r.code === 'KB5A02')
+    const only = [row]
+    const wrong = buildExpressIssue(only, { [row.key]: { productId: PICK_SPLIT, split: { k: '3', c: '1' } } }, products, 'staff', '2026-12-16')
+    expect(wrong.errors[row.key]).toMatch('ต้องเท่ากับ 5')
+    const ok = buildExpressIssue(only, { [row.key]: { productId: PICK_SPLIT, split: { k: '3', c: '2' } } }, products, 'staff', '2026-12-16')
+    expect(ok.errors).toEqual({})
+    expect(ok.items.map((i) => [i.productId, i.quantity, i.movementDate])).toEqual([
+      ['k', 3, '2026-12-12'],
+      ['c', 2, '2026-12-12'],
+    ])
+    expect(ok.mappings).toEqual([])
+    const none = buildExpressIssue(only, {}, products, 'staff', '2026-12-16')
+    expect(none.errors[row.key]).toBe('กรุณาเลือกแบบสินค้า')
+  })
+
+  it('ชุด C30A ตัดทั้งกะทะและไส้ รวมกับ IC30A แถวอื่นแล้วตรวจคงเหลือ', () => {
+    const plan = planExpressIssue(invoices.filter((i) => i.invoiceNo === 'NV6912062'), context)
+    const picks = Object.fromEntries(plan.rows.map((r) => [r.key, initialPick(r)]))
+    const result = buildExpressIssue(plan.rows, picks, products, 'staff', '2026-12-16')
+    expect(result.errors).toEqual({})
+    expect(result.items.map((i) => [i.productId, i.quantity])).toEqual([
+      ['pan', 50],
+      ['ic30', 50],
+      ['ic30', 50],
+    ])
+    expect(result.items[0].note).toBe('ขายส่ง NV6912062 ลูกค้า ข (ชุด C30A)')
+    const low = products.map((p) => (p.id === 'ic30' ? { ...p, onHand: 99 } : p))
+    expect(Object.keys(buildExpressIssue(plan.rows, picks, low, 'staff', '2026-12-16').errors)).toHaveLength(2)
+  })
+
+  it('จำรหัสที่ผู้ใช้เลือกหรือยืนยันจากการเดา รวมทั้งรายการที่ไม่ใช่สินค้า', () => {
+    const plan = planExpressIssue(invoices.filter((i) => ['NV6912061', 'NV6912064'].includes(i.invoiceNo)), context)
+    const [kb7, kb10] = plan.rows
+    const result = buildExpressIssue(plan.rows, { [kb7.key]: { productId: 'kb7a', split: {} } }, products, 'staff', '2026-12-16')
+    expect(result.errors).toEqual({})
+    expect(result.mappings).toEqual([
+      { express_code: 'KB7', product_id: 'kb7a' },
+      { express_code: 'KB10A', product_id: 'kb10' },
+    ])
+    expect(result.lines.map((l) => l.invoice_no)).toEqual(['NV6912061', 'NV6912064'])
+    const skip = buildExpressIssue([kb7], { [kb7.key]: { productId: PICK_SKIP, split: {} } }, products, 'staff', '2026-12-16')
+    expect(skip.items).toEqual([])
+    expect(skip.mappings).toEqual([{ express_code: 'KB7', product_id: null }])
+    expect(kb10.resolution.kind).toBe(RESOLUTION.GUESS)
+  })
+
+  it('บัญชีดูอย่างเดียวเบิกไม่ได้ และวันที่ในอนาคตไม่ผ่าน', () => {
+    const plan = planExpressIssue(invoices, context)
+    const viewer = buildExpressIssue(plan.rows, {}, products, 'sales', '2026-12-16')
+    expect(viewer.items).toEqual([])
+    expect(Object.keys(viewer.errors)).toHaveLength(plan.rows.length)
+    const past = buildExpressIssue(plan.rows.slice(0, 1), { [plan.rows[0].key]: { productId: 'kb7a', split: {} } }, products, 'staff', '2026-12-01')
+    expect(past.errors[plan.rows[0].key]).toMatch('อนาคต')
+  })
+
+  it('หมายเหตุไม่เกิน 200 ตัวอักษร', () => {
+    expect(expressNote({ invoiceNo: 'NV1', customer: 'ก'.repeat(300) }).length).toBe(200)
+  })
+})

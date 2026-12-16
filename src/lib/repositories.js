@@ -302,6 +302,43 @@ export function createRepository(client) {
       return { saved: error ? 0 : Number(data), error }
     },
 
+    // เบิกออกจาก CSV ของ Express: รายการ (เลขใบกำกับ + รหัส Express) ที่เคยเบิกแล้ว คืน { rows: [{ invoiceNo, code }], error }
+    async listExpressIssued(invoiceNos) {
+      const unique = [...new Set(invoiceNos)]
+      const rows = []
+      for (let i = 0; i < unique.length; i += UPDATE_BATCH_SIZE) {
+        const batch = unique.slice(i, i + UPDATE_BATCH_SIZE)
+        const { data, error } = await run(() =>
+          client.from('express_issued_lines').select('invoice_no, express_code').in('invoice_no', batch),
+        )
+        if (error) return { rows: [], error }
+        rows.push(...(data ?? []).map((r) => ({ invoiceNo: r.invoice_no, code: r.express_code })))
+      }
+      return { rows, error: null }
+    },
+
+    // รหัส Express ที่จำไว้ว่าตรงกับสินค้าไหน คืน { mappings: Map(code → productId | null), error }
+    async listExpressMappings() {
+      const { data, error } = await run(() => client.from('express_sku_map').select('express_code, product_id'))
+      if (error) return { mappings: new Map(), error }
+      return { mappings: new Map((data ?? []).map((r) => [r.express_code, r.product_id ?? null])), error: null }
+    },
+
+    // เบิกออกจาก CSV ของ Express: จำรหัส + บันทึกใบกำกับ + เบิกออกทุกรายการใน transaction เดียว (record_express_issue)
+    // items = [{ productId, quantity, note, movementDate }] lines = [{ invoice_no, express_code, movement_date, customer }]
+    async recordExpressIssue({ items, lines, mappings = [] }) {
+      const payload = items.map((item) => ({
+        product_id: item.productId,
+        quantity: Number(item.quantity),
+        note: String(item.note ?? '').trim() || null,
+        movement_date: item.movementDate,
+      }))
+      const { data, error } = await run(() =>
+        client.rpc('record_express_issue', { p_items: payload, p_lines: lines, p_mappings: mappings }),
+      )
+      return { saved: error ? 0 : Number(data), error }
+    },
+
     // ชุดสินค้า (Bundle) ทั้งหมดพร้อมชิ้นส่วน คืน { bundles: [{ sku, updatedAt, items: [{ productId, quantity }] }], error }
     async listBundles() {
       const { data, error } = await run(() =>

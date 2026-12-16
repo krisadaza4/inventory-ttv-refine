@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { PAGE } from '../lib/menu.js'
-import { canIssueFromPdf } from '../lib/roles.js'
+import { canIssueFromPdf, canRecordMovements } from '../lib/roles.js'
 import { formatQuantity } from '../lib/numberFormat.js'
 import {
   MOVEMENT_LABEL,
@@ -16,6 +16,7 @@ import {
 } from '../lib/stockRules.js'
 import BulkIssueDialog from './BulkIssueDialog.jsx'
 import BulkReceivePanel from './BulkReceivePanel.jsx'
+import ExpressIssueDialog from './ExpressIssueDialog.jsx'
 import PageHead from './PageHead.jsx'
 import PdfIssueDialog from './PdfIssueDialog.jsx'
 import ProductThumb from './ProductThumb.jsx'
@@ -67,6 +68,7 @@ export default function MovementPage({
   const [bulkOpen, setBulkOpen] = useState(false)
   // หน้าต่างเบิกออกจาก PDF (admin / Store/QC)
   const [pdfOpen, setPdfOpen] = useState(false)
+  const [csvOpen, setCsvOpen] = useState(false)
   // แผงรับเข้าหลายรายการ (เหมือนในหน้าสินค้าคงคลัง)
   const [receiveOpen, setReceiveOpen] = useState(false)
 
@@ -137,6 +139,11 @@ export default function MovementPage({
                 <span aria-hidden="true">－</span> เบิกออกจาก PDF
               </button>
             )}
+            {canRecordMovements(role) && (
+              <button type="button" className="btn btn-out" onClick={() => setCsvOpen(true)} disabled={loadState !== 'ready'}>
+                <span aria-hidden="true">－</span> เบิกออกจาก CSV (Express)
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-in"
@@ -198,6 +205,21 @@ export default function MovementPage({
           onClose={() => setPdfOpen(false)}
           onSaved={(message) => {
             setPdfOpen(false)
+            setNotice(message)
+            onSaved()
+          }}
+        />
+      )}
+
+      {csvOpen && (
+        <ExpressIssueDialog
+          products={products}
+          role={role}
+          today={today}
+          repository={repository}
+          onClose={() => setCsvOpen(false)}
+          onSaved={(message) => {
+            setCsvOpen(false)
             setNotice(message)
             onSaved()
           }}
