@@ -61,9 +61,17 @@ function ProductPicker({ row, products, value, onChange, disabled }) {
   )
 }
 
-// เลือกแบบสินค้าของรหัสที่ต้องเลือกทุกครั้ง (เช่น KB5A02 → -K / -C) แบ่งจำนวนได้
+// เลือกแบบสินค้าของรหัสที่ต้องเลือกทุกครั้ง (เช่น KB5A02 → -K / -C, KB5A02VA → เตา + วาล์ว -K / -C) แบ่งจำนวนได้
 function ChoicePicker({ row, byId, pick, onChange, disabled }) {
-  const options = row.resolution.options.map((id) => byId.get(id)).filter(Boolean)
+  const options = row.resolution.options
+    .map((o) => {
+      const parts = o.parts.map((id) => byId.get(id))
+      if (!parts.every(Boolean)) return null
+      const sku = parts.map((p) => p.sku).join(' + ')
+      const label = parts.length === 1 ? `${sku} · ${parts[0].name} (คงเหลือ ${formatQuantity(parts[0].onHand)})` : `${sku} (คงเหลือ ${parts.map((p) => formatQuantity(p.onHand)).join(' / ')})`
+      return { id: o.id, sku, label }
+    })
+    .filter(Boolean)
   return (
     <div className="express-picker">
       <select
@@ -75,10 +83,10 @@ function ChoicePicker({ row, byId, pick, onChange, disabled }) {
         <option value="">— เลือกแบบ —</option>
         {options.map((p) => (
           <option key={p.id} value={p.id}>
-            {p.sku} · {p.name} (คงเหลือ {formatQuantity(p.onHand)})
+            {p.label}
           </option>
         ))}
-        {options.length > 1 && <option value={PICK_SPLIT}>แบ่งจำนวน ({options.map((p) => p.sku).join(' + ')})</option>}
+        {options.length > 1 && <option value={PICK_SPLIT}>แบ่งจำนวน ({options.map((p) => p.sku).join(' / ')})</option>}
       </select>
       {pick.productId === PICK_SPLIT && (
         <div className="express-split">

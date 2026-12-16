@@ -24,6 +24,8 @@ const readFixture = () => {
 const products = [
   { id: 'k', sku: 'KB5A02-K', onHand: 10 },
   { id: 'c', sku: 'KB5A02-C', onHand: 10 },
+  { id: 'vk', sku: 'VAKB5-K', onHand: 10 },
+  { id: 'vc', sku: 'VAKB5-C', onHand: 10 },
   { id: 'kb10', sku: 'KB10A (เตาครบชุด)', onHand: 10 },
   { id: 'kb10lid', sku: 'KB10A-A02 (ฝาทอง)', onHand: 10 },
   { id: 'pan', sku: 'C30-A01', onHand: 100 },
@@ -72,7 +74,13 @@ describe('อ่านไฟล์ CSV ใบกำกับของ Express', 
 
 describe('จับคู่รหัส Express กับสินค้า', () => {
   it('KB5A02 ต้องเลือก -K หรือ -C ทุกครั้ง', () => {
-    expect(resolveCode('KB5A02', context)).toEqual({ kind: RESOLUTION.CHOICE, options: ['k', 'c'] })
+    expect(resolveCode('KB5A02', context)).toEqual({
+      kind: RESOLUTION.CHOICE,
+      options: [
+        { id: 'k', parts: ['k'] },
+        { id: 'c', parts: ['c'] },
+      ],
+    })
   })
   it('C30A เป็นชุด แตกเป็น C30-A01 + IC30A', () => {
     expect(resolveCode('C30A', context).kind).toBe(RESOLUTION.BUNDLE)
@@ -113,6 +121,31 @@ describe('วางแผนและตรวจการเบิก', () => {
     expect(ok.mappings).toEqual([])
     const none = buildExpressIssue(only, {}, products, 'staff', '2026-12-16')
     expect(none.errors[row.key]).toBe('กรุณาเลือกแบบสินค้า')
+  })
+
+  it('KB5A02VA เลือก -K / -C แล้วตัดทั้งเตาและวาล์วของเจ้าเดียวกัน แบ่งจำนวนได้', () => {
+    expect(resolveCode('KB5A02VA', context).options).toEqual([
+      { id: 'k', parts: ['k', 'vk'] },
+      { id: 'c', parts: ['c', 'vc'] },
+    ])
+    const row = { key: 'IV1|KB5A02VA', invoiceNo: 'IV1', date: '2026-12-16', customer: '', code: 'KB5A02VA', quantity: 4, resolution: resolveCode('KB5A02VA', context) }
+    const one = buildExpressIssue([row], { [row.key]: { productId: 'c', split: {} } }, products, 'staff', '2026-12-16')
+    expect(one.errors).toEqual({})
+    expect(one.items.map((i) => [i.productId, i.quantity])).toEqual([
+      ['c', 4],
+      ['vc', 4],
+    ])
+    expect(one.mappings).toEqual([])
+    const split = buildExpressIssue([row], { [row.key]: { productId: PICK_SPLIT, split: { k: '1', c: '3' } } }, products, 'staff', '2026-12-16')
+    expect(split.errors).toEqual({})
+    expect(split.items.map((i) => [i.productId, i.quantity])).toEqual([
+      ['k', 1],
+      ['vk', 1],
+      ['c', 3],
+      ['vc', 3],
+    ])
+    const tooMany = buildExpressIssue([{ ...row, quantity: 11 }], { [row.key]: { productId: 'k', split: {} } }, products, 'staff', '2026-12-16')
+    expect(tooMany.errors[row.key]).toMatch('คงเหลือไม่พอ')
   })
 
   it('ชุด C30A ตัดทั้งกะทะและไส้ รวมกับ IC30A แถวอื่นแล้วตรวจคงเหลือ', () => {

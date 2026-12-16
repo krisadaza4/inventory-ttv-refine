@@ -11,8 +11,13 @@ import { parseAmount } from './stockRules.js'
 export const EXPRESS_NOTE = 'ขายส่ง'
 
 // รหัส Express ที่มีสินค้าในระบบหลายแบบ ผู้เบิกต้องเลือกทุกครั้ง (แบ่งจำนวนได้)
+// แต่ละแบบ = รายการ SKU ที่ตัดพร้อมกัน 1 ชิ้นต่อ 1 ชุด เช่น KB5A02VA (เตา + วาล์วอลูมิเนียม) ตัดเตาและวาล์วของเจ้าเดียวกัน
 export const EXPRESS_CHOICES = {
-  KB5A02: ['KB5A02-K', 'KB5A02-C'],
+  KB5A02: [['KB5A02-K'], ['KB5A02-C']],
+  KB5A02VA: [
+    ['KB5A02-K', 'VAKB5-K'],
+    ['KB5A02-C', 'VAKB5-C'],
+  ],
 }
 
 export const PICK_SKIP = 'skip' // ไม่ใช่สินค้าในสต็อก ไม่ต้องเบิก
@@ -143,8 +148,12 @@ export function resolveCode(code, { products, bundles = [], mappings = new Map()
   const key = normalizeCode(code)
   const choice = EXPRESS_CHOICES[key]
   if (choice) {
-    const options = choice.map((sku) => products.find((p) => normalizeCode(p.sku) === sku)).filter(Boolean)
-    return { kind: RESOLUTION.CHOICE, options: options.map((p) => p.id) }
+    // แบบที่ใช้ได้ต้องมีสินค้าครบทุกชิ้น · id ของแบบ = id สินค้าชิ้นแรก
+    const options = choice
+      .map((skus) => skus.map((sku) => products.find((p) => normalizeCode(p.sku) === sku)))
+      .filter((found) => found.every(Boolean))
+      .map((found) => ({ id: found[0].id, parts: found.map((p) => p.id) }))
+    return { kind: RESOLUTION.CHOICE, options }
   }
   const exact = products.find((p) => normalizeCode(p.sku) === key) ?? products.find((p) => p.legacySku && normalizeCode(p.legacySku) === key)
   if (exact && !(exact.onHand <= 0 && bundles.some((b) => normalizeCode(b.sku) === key))) {
@@ -263,8 +272,8 @@ export function buildExpressIssue(rows, picks, products, role, today) {
     } else if (r.kind === RESOLUTION.CHOICE && pick.productId === PICK_SPLIT) {
       let sum = 0
       let bad = false
-      for (const id of r.options) {
-        const text = String(pick.split[id] ?? '').trim()
+      for (const option of r.options) {
+        const text = String(pick.split[option.id] ?? '').trim()
         if (text === '' || text === '0') continue
         const amount = parseAmount(text)
         if (amount === null || amount <= 0) {
@@ -272,7 +281,7 @@ export function buildExpressIssue(rows, picks, products, role, today) {
           break
         }
         sum += amount
-        parts.push({ productId: id, quantity: amount })
+        for (const id of option.parts) parts.push({ productId: id, quantity: amount })
       }
       if (bad) {
         fail('จำนวนต้องเป็นตัวเลขมากกว่า 0')
@@ -282,6 +291,13 @@ export function buildExpressIssue(rows, picks, products, role, today) {
         fail(`จำนวนที่แบ่งรวมกันต้องเท่ากับ ${row.quantity} (ตอนนี้ ${sum})`)
         continue
       }
+    } else if (r.kind === RESOLUTION.CHOICE) {
+      const option = r.options.find((o) => o.id === pick.productId)
+      if (!option) {
+        fail('กรุณาเลือกแบบสินค้า')
+        continue
+      }
+      parts = option.parts.map((id) => ({ productId: id, quantity: row.quantity }))
     } else if (pick.productId && byId.has(pick.productId)) {
       parts = [{ productId: pick.productId, quantity: row.quantity }]
     } else {
