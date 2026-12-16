@@ -108,6 +108,20 @@ export function monthlySalesSheet(rows) {
   ]
 }
 
+// ยอดเบิกออกตามช่วงวันที่ (หน้ายอดขายรายเดือน เมื่อเลือกวันที่)
+export function issueRangeSheet(rows) {
+  return [
+    header(['รหัสสินค้า', 'ชื่อสินค้า', 'เบิกออก', 'จำนวนครั้ง', 'เฉลี่ย/วัน']),
+    ...rows.map((r) => [
+      text(r.product.sku),
+      text(r.product.name),
+      number(r.total),
+      number(r.count),
+      r.perDay === null ? text('') : number(r.perDay),
+    ]),
+  ]
+}
+
 // สำรองข้อมูลทั้งหมด (admin) เป็นไฟล์เดียวหลายแผ่นงาน: สินค้า (รวมที่ปิดใช้งาน) / ประวัติ / ยอดขายรายเดือน
 // สินค้ามีรหัสเดิม ไฟล์รูป และรหัสระบบเพิ่ม เพื่อใช้กู้คืนหรือตรวจสอบภายหลัง
 export function backupSheets({ products, movements, sales }) {

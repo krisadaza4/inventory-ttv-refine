@@ -4095,3 +4095,10 @@ button.shelf-code.golden {
     padding: 11px 12px;
   }
 }
+
+/* หน้ายอดขายรายเดือน: คำอธิบายเมื่อกรองตามช่วงวันที่ */
+.range-note {
+  margin: 0;
+  padding: 10px 16px 0;
+  font-size: 13px;
+}

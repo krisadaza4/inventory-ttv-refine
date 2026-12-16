@@ -1,20 +1,38 @@
 import { useEffect, useState } from 'react'
-import { toIsoDate } from '../lib/dateFormat.js'
+import { formatThaiDate, toIsoDate } from '../lib/dateFormat.js'
+import { normalizeRange, rangeFileSuffix } from '../lib/dateRange.js'
 import { PAGE } from '../lib/menu.js'
-import { MONTH_LABELS, buildSalesRows, salesYears, sortSalesRows, toBuddhistYear } from '../lib/monthlySales.js'
+import {
+  MONTH_LABELS,
+  buildIssueRows,
+  buildSalesRows,
+  rangeDays,
+  salesYears,
+  sortIssueRows,
+  sortSalesRows,
+  toBuddhistYear,
+} from '../lib/monthlySales.js'
 import { formatQuantity } from '../lib/numberFormat.js'
-import { monthlySalesSheet } from '../lib/spreadsheet.js'
-import { searchProducts } from '../lib/stockRules.js'
+import { issueRangeSheet, monthlySalesSheet } from '../lib/spreadsheet.js'
+import { MOVEMENT_TYPE, searchProducts } from '../lib/stockRules.js'
 import ExportButton from './ExportButton.jsx'
 import PageHead from './PageHead.jsx'
 import ProductThumb from './ProductThumb.jsx'
 import RefreshIcon from './RefreshIcon.jsx'
 import SortHead from './SortHead.jsx'
+import ThaiDateInput from './ThaiDateInput.jsx'
 
 // คลิกหัวคอลัมน์เพื่อเรียง: ตัวเลขเริ่มจากมาก → น้อย รหัสเริ่มจาก ก → ฮ
 const firstDir = (key) => (key === 'sku' ? 'asc' : 'desc')
 
+function rangeText({ from, to }) {
+  if (from && to) return from === to ? formatThaiDate(from) : `${formatThaiDate(from)} – ${formatThaiDate(to)}`
+  if (from) return `ตั้งแต่ ${formatThaiDate(from)}`
+  return `ถึง ${formatThaiDate(to)}`
+}
+
 // หน้ายอดขายรายเดือน: ตาราง สินค้า × 12 เดือน ค่าจากไฟล์สต็อกของร้าน (นำเข้าในหน้าจัดการสินค้า)
+// เลือกช่วงวันที่ = เปลี่ยนเป็นยอดเบิกออกที่บันทึกในระบบช่วงนั้น (ไฟล์ร้านมีแค่ยอดรายเดือน กรองรายวันไม่ได้)
 export default function MonthlySalesPage({ allProducts, imageUrls, loadState, repository }) {
   const [sales, setSales] = useState([])
   // 'loading' | 'ready' | 'error'
@@ -24,6 +42,12 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
   const [year, setYear] = useState(null)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState({ key: 'total', dir: 'desc' })
+  // ช่วงวันที่ ('YYYY-MM-DD' ว่างทั้งคู่ = ตารางรายเดือนจากไฟล์ร้าน)
+  const [range, setRange] = useState({ from: '', to: '' })
+  // ผลโหลดเบิกออกผูกกับช่วงที่ใช้โหลด ช่วงเปลี่ยน = กำลังโหลด
+  const [issues, setIssues] = useState({ key: null, movements: [], error: null })
+  const byRange = Boolean(range.from || range.to)
+  const issueKey = JSON.stringify([range.from, range.to, attempt])
 
   useEffect(() => {
     let active = true
@@ -42,11 +66,34 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
     }
   }, [repository, attempt])
 
+  useEffect(() => {
+    if (!byRange) return undefined
+    let active = true
+    repository
+      .listAllMovements({ type: MOVEMENT_TYPE.OUT, dateFrom: range.from, dateTo: range.to })
+      .then((r) => {
+        if (active) setIssues({ key: issueKey, movements: r.error ? [] : r.movements, error: r.error })
+      })
+    return () => {
+      active = false
+    }
+  }, [repository, byRange, range.from, range.to, issueKey])
+
+  const issueState = issues.key !== issueKey ? 'loading' : issues.error ? 'error' : 'ready'
+  const issueRows = byRange ? buildIssueRows(searchProducts(allProducts, query), issues.movements, range) : []
+  const issueSortKey = ['sku', 'total', 'count', 'perDay'].includes(sort.key) ? sort.key : 'total'
+  const issueVisible = sortIssueRows(issueRows, issueSortKey, sort.dir)
+  const issueReady = issueState === 'ready' && loadState === 'ready'
+  const days = rangeDays(range)
+  const changeRange = (next) => setRange(normalizeRange(next))
+
   const years = salesYears(sales)
   const shownYear = years.includes(year) ? year : (years[0] ?? null)
   // ตารางนี้แสดงสินค้าที่ปิดใช้งานด้วย (ยอดขายในอดีตยังมีความหมาย)
   const rows = shownYear === null ? [] : buildSalesRows(searchProducts(allProducts, query), sales, shownYear)
-  const visible = sortSalesRows(rows, sort.key, sort.dir)
+  // คีย์ของตารางเบิกออก (จำนวนครั้ง / เฉลี่ยต่อวัน) ไม่มีในตารางรายเดือน ใช้ยอดรวมแทน
+  const salesSortKey = ['count', 'perDay'].includes(sort.key) ? 'total' : sort.key
+  const visible = sortSalesRows(rows, salesSortKey, sort.dir)
   const ready = salesState === 'ready' && loadState === 'ready'
 
   const sortBy = (key) =>
@@ -60,12 +107,21 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
         page={PAGE.SALES}
         actions={
           <div className="head-actions">
-            <ExportButton
-              fileName={`inventory-sales-${shownYear ? toBuddhistYear(shownYear) : ''}-${toIsoDate(new Date())}.xlsx`}
-              sheetName={`ยอดขาย ${shownYear ? toBuddhistYear(shownYear) : ''}`}
-              buildSheet={() => ({ sheetData: monthlySalesSheet(visible) })}
-              disabled={!ready || visible.length === 0}
-            />
+            {byRange ? (
+              <ExportButton
+                fileName={`inventory-issues${rangeFileSuffix(range)}-${toIsoDate(new Date())}.xlsx`}
+                sheetName="ยอดเบิกออก"
+                buildSheet={() => ({ sheetData: issueRangeSheet(issueVisible) })}
+                disabled={!issueReady || issueVisible.length === 0}
+              />
+            ) : (
+              <ExportButton
+                fileName={`inventory-sales-${shownYear ? toBuddhistYear(shownYear) : ''}-${toIsoDate(new Date())}.xlsx`}
+                sheetName={`ยอดขาย ${shownYear ? toBuddhistYear(shownYear) : ''}`}
+                buildSheet={() => ({ sheetData: monthlySalesSheet(visible) })}
+                disabled={!ready || visible.length === 0}
+              />
+            )}
             <button
               type="button"
               className="btn btn-icon"
@@ -73,7 +129,7 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
                 setSalesState('loading')
                 setAttempt((n) => n + 1)
               }}
-              disabled={salesState === 'loading'}
+              disabled={byRange ? issueState === 'loading' : salesState === 'loading'}
             >
               <RefreshIcon />
               รีเฟรช
@@ -92,6 +148,33 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <div className="date-field">
+            <span>ตั้งแต่</span>
+            <ThaiDateInput
+              ariaLabel="ตั้งแต่วันที่"
+              placeholder="ไม่จำกัด"
+              clearable
+              value={range.from}
+              max={range.to || undefined}
+              onChange={(from) => changeRange({ ...range, from })}
+            />
+          </div>
+          <div className="date-field">
+            <span>ถึง</span>
+            <ThaiDateInput
+              ariaLabel="ถึงวันที่"
+              placeholder="ไม่จำกัด"
+              clearable
+              value={range.to}
+              min={range.from || undefined}
+              onChange={(to) => changeRange({ ...range, to })}
+            />
+          </div>
+          {byRange ? (
+            <button type="button" className="btn" onClick={() => changeRange({ from: '', to: '' })}>
+              กลับไปดูรายเดือน
+            </button>
+          ) : (
           <select
             aria-label="เลือกปี"
             value={shownYear ?? ''}
@@ -105,24 +188,95 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
               </option>
             ))}
           </select>
+          )}
         </div>
 
-        {(salesState === 'loading' || loadState === 'loading') && (
+        {byRange && (
+          <>
+            <p className="range-note dim">
+              ยอดเบิกออกที่บันทึกในระบบ · {rangeText(range)}
+              {days ? ` (${days} วัน)` : ''} · ไม่ใช่ยอดจากไฟล์ของร้าน
+            </p>
+            {issueState === 'loading' && (
+              <p className="empty" role="status">
+                กำลังโหลดยอดเบิกออก…
+              </p>
+            )}
+            {issueState === 'error' && (
+              <p className="empty alert" role="alert">
+                โหลดยอดเบิกออกไม่สำเร็จ: {issues.error}
+              </p>
+            )}
+            {issueReady && issueVisible.length === 0 && <p className="empty dim">ไม่มีการเบิกออกในช่วงนี้</p>}
+            {issueReady && issueVisible.length > 0 && (
+              <div className="table-wrap sales-wrap">
+                <table className="sales-table">
+                  <thead>
+                    <tr>
+                      <th className="thumb-col">รูป</th>
+                      <SortHead sortKey="sku" sort={sort} onSort={sortBy}>
+                        รหัส
+                      </SortHead>
+                      <SortHead sortKey="total" sort={{ ...sort, key: issueSortKey }} onSort={sortBy} className="num">
+                        เบิกออก
+                      </SortHead>
+                      <SortHead sortKey="count" sort={{ ...sort, key: issueSortKey }} onSort={sortBy} className="num">
+                        จำนวนครั้ง
+                      </SortHead>
+                      {days && (
+                        <SortHead sortKey="perDay" sort={sort} onSort={sortBy} className="num">
+                          เฉลี่ย/วัน
+                        </SortHead>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {issueVisible.map((r) => (
+                      <tr key={r.product.id}>
+                        <td className="thumb-col">
+                          <ProductThumb url={imageUrls[r.product.imagePath]} name={r.product.name} size="row" />
+                        </td>
+                        <td>
+                          <span className="mono sku-fit" style={{ '--len': r.product.sku.length }}>
+                            {r.product.sku}
+                          </span>
+                          {r.product.name !== r.product.sku && <div className="sub">{r.product.name}</div>}
+                        </td>
+                        <td className="num">
+                          <b>{formatQuantity(r.total)}</b> <span className="dim">{r.product.unit}</span>
+                        </td>
+                        <td className="num">{formatQuantity(r.count)}</td>
+                        {days && <td className="num">{formatQuantity(r.perDay)}</td>}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="table-foot">
+                  {issueVisible.length} รายการ · เบิกออกรวม{' '}
+                  {formatQuantity(issueVisible.reduce((sum, r) => sum + r.total, 0))}
+                  {days ? ' · เฉลี่ย/วัน = เบิกออก ÷ จำนวนวันในช่วง' : ''}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {!byRange && (salesState === 'loading' || loadState === 'loading') && (
           <p className="empty" role="status">
             กำลังโหลดยอดขาย…
           </p>
         )}
-        {salesState === 'error' && (
+        {!byRange && salesState === 'error' && (
           <p className="empty alert" role="alert">
             โหลดยอดขายไม่สำเร็จ: {salesError}
           </p>
         )}
-        {ready && years.length === 0 && (
+        {!byRange && ready && years.length === 0 && (
           <p className="empty dim">ยังไม่มียอดขาย นำเข้าไฟล์สต็อกได้ที่หน้าจัดการสินค้า (ปุ่ม "นำเข้าไฟล์สต็อก")</p>
         )}
-        {ready && years.length > 0 && visible.length === 0 && <p className="empty dim">ไม่พบสินค้า</p>}
+        {!byRange && ready && years.length > 0 && visible.length === 0 && <p className="empty dim">ไม่พบสินค้า</p>}
 
-        {ready && visible.length > 0 && (
+        {!byRange && ready && visible.length > 0 && (
           <div className="table-wrap sales-wrap">
             <table className="sales-table">
               <thead>

@@ -49,3 +49,41 @@ export function sortSalesRows(rows, key, dir) {
     return cmp * sign || a.product.sku.localeCompare(b.product.sku, 'th')
   })
 }
+
+// จำนวนวันในช่วง (รวมวันแรกและวันสุดท้าย) ต้องมีทั้งสองวัน ไม่ครบ = null
+export function rangeDays({ from, to }) {
+  if (!from || !to) return null
+  const ms = Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)
+  return Math.round(ms / 86400000) + 1
+}
+
+// ยอดเบิกออกตามช่วงวันที่: แถวละสินค้า { product, total, count, perDay }
+// movements = รายการเบิกออกในช่วงแล้ว (กรองจากฐานข้อมูล) สินค้าที่ไม่มีการเบิกในช่วงไม่แสดง
+// perDay = รวม ÷ จำนวนวันในช่วง (ต้องเลือกทั้งสองวัน)
+export function buildIssueRows(products, movements, range) {
+  const byProduct = new Map()
+  for (const m of movements) {
+    const current = byProduct.get(m.productId) ?? { total: 0, count: 0 }
+    current.total += m.quantity
+    current.count += 1
+    byProduct.set(m.productId, current)
+  }
+  const days = rangeDays(range)
+  const rows = []
+  for (const product of products) {
+    const found = byProduct.get(product.id)
+    if (!found) continue
+    const total = round2(found.total)
+    rows.push({ product, total, count: found.count, perDay: days ? round2(total / days) : null })
+  }
+  return rows
+}
+
+// key: 'sku' | 'total' | 'count' | 'perDay'
+export function sortIssueRows(rows, key, dir) {
+  const sign = dir === 'desc' ? -1 : 1
+  return rows.toSorted((a, b) => {
+    const cmp = key === 'sku' ? a.product.sku.localeCompare(b.product.sku, 'th') : (a[key] ?? 0) - (b[key] ?? 0)
+    return cmp * sign || a.product.sku.localeCompare(b.product.sku, 'th')
+  })
+}
