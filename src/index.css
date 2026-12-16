@@ -1973,15 +1973,21 @@ td.mono,
   overflow: auto;
 }
 
-/* มือถือ: ตารางยอดขายชิดแถบเมนูล่าง ไม่เหลือช่องว่างด้านล่าง */
+/* มือถือ: ไม่ล็อกตารางไว้ในกรอบ เลื่อนขึ้นลงได้ทั้งหน้า (จอเล็ก กรอบเลื่อนเหลือที่นิดเดียว)
+   ตารางยังเลื่อนซ้ายขวาได้ รูปและรหัสยังค้างซ้าย แต่หัวตารางไม่ค้างด้านบนแล้ว */
 @media (max-width: 760px) {
   .app-main:has(.sales-wrap) {
-    padding-bottom: 0;
+    display: block;
   }
 
   .app-main:has(.sales-wrap) > .panel {
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
+    min-height: 0;
+    display: block;
+  }
+
+  .sales-wrap {
+    overflow-x: auto;
+    overflow-y: hidden;
   }
 }
 
