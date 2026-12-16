@@ -4103,17 +4103,20 @@ button.shelf-code.golden {
   font-size: 13px;
 }
 
-/* ยอดเบิกออกตามช่วงวันที่: มีแค่ 3 คอลัมน์ตัวเลข ให้รหัสกว้าง ตัวเลขกว้างเท่าที่ต้องใช้ */
+/* ยอดเบิกออกตามช่วงวันที่: รหัสกว้างพอให้อ่านง่าย ที่เหลือแบ่งให้ 3 คอลัมน์ตัวเลขเท่า ๆ กัน */
 .sales-table.issue-range {
-  --sku-w: 320px;
-  --sku-text: 288px;
+  --sku-w: 220px;
+  --sku-text: 188px;
 }
 
 .sales-table.issue-range th.num,
 .sales-table.issue-range td.num {
-  width: 1%;
+  min-width: 150px;
   white-space: nowrap;
-  padding-left: 28px;
+}
+
+.sales-table.issue-range td.num {
+  font-size: 15px;
 }
 
 .sales-table.issue-range .sku-fit {
@@ -4122,12 +4125,16 @@ button.shelf-code.golden {
 
 @media (max-width: 760px) {
   .sales-table.issue-range {
-    --sku-w: 150px;
-    --sku-text: 126px;
+    --sku-w: 120px;
+    --sku-text: 96px;
   }
 
   .sales-table.issue-range th.num,
   .sales-table.issue-range td.num {
-    padding-left: 12px;
+    min-width: 104px;
+  }
+
+  .sales-table.issue-range td.num {
+    font-size: 14px;
   }
 }
