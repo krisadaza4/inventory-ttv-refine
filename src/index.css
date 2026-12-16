@@ -4102,3 +4102,32 @@ button.shelf-code.golden {
   padding: 10px 16px 0;
   font-size: 13px;
 }
+
+/* ยอดเบิกออกตามช่วงวันที่: มีแค่ 3 คอลัมน์ตัวเลข ให้รหัสกว้าง ตัวเลขกว้างเท่าที่ต้องใช้ */
+.sales-table.issue-range {
+  --sku-w: 320px;
+  --sku-text: 288px;
+}
+
+.sales-table.issue-range th.num,
+.sales-table.issue-range td.num {
+  width: 1%;
+  white-space: nowrap;
+  padding-left: 28px;
+}
+
+.sales-table.issue-range .sku-fit {
+  font-size: clamp(12px, calc(var(--sku-text) / (var(--len, 8) * 0.6)), 16px);
+}
+
+@media (max-width: 760px) {
+  .sales-table.issue-range {
+    --sku-w: 150px;
+    --sku-text: 126px;
+  }
+
+  .sales-table.issue-range th.num,
+  .sales-table.issue-range td.num {
+    padding-left: 12px;
+  }
+}

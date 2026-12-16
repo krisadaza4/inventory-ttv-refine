@@ -210,7 +210,7 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
             {issueReady && issueVisible.length === 0 && <p className="empty dim">ไม่มีการเบิกออกในช่วงนี้</p>}
             {issueReady && issueVisible.length > 0 && (
               <div className="table-wrap sales-wrap">
-                <table className="sales-table">
+                <table className="sales-table issue-range">
                   <thead>
                     <tr>
                       <th className="thumb-col">รูป</th>
