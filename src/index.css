@@ -1843,10 +1843,30 @@ td {
   border-color: #6b2620;
 }
 
-/* มือถือ: ปุ่มหน้าแรกเหลือแค่ไอคอน ประหยัดที่ */
+/* ปุ่มไอคอนบนแถบบน: ไอคอนกับข้อความอยู่แนวเดียวกัน */
+.tb-theme,
+.tb-signout {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tb-svg {
+  flex: none;
+}
+
+/* มือถือ: ปุ่มหน้าแรก / โหมดสว่าง-มืด / ออกจากระบบ เหลือแค่ไอคอน ประหยัดที่ */
 @media (max-width: 760px) {
-  .tb-home .tb-text {
+  .tb-home .tb-text,
+  .titlebar .tb-theme .tb-text,
+  .titlebar .tb-signout .tb-text {
     display: none;
+  }
+
+  .titlebar .tb-theme,
+  .titlebar .tb-signout {
+    min-width: 34px;
+    justify-content: center;
   }
 }
 

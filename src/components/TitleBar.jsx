@@ -9,12 +9,27 @@ export const APP_SUBTITLE = 'ระบบบริหารสต็อกสิ
 // เลขเวอร์ชันจาก package.json (vite.config.js ฝังให้ตอน build)
 export const APP_RELEASE = __APP_RELEASE__
 
-// ปุ่มสลับธีมบอกสิ่งที่จะเกิดเมื่อกด
+// ปุ่มสลับธีมบอกสิ่งที่จะเกิดเมื่อกด (☀️ = เปลี่ยนเป็นโหมดสว่าง / 🌙 = เปลี่ยนเป็นโหมดมืด) มือถือเหลือแค่ไอคอน
 export function ThemeToggle({ theme, onToggle }) {
+  const label = theme === THEME.DARK ? 'โหมดสว่าง' : 'โหมดมืด'
   return (
-    <button type="button" className="tb-btn" onClick={onToggle}>
-      {theme === THEME.DARK ? 'โหมดสว่าง' : 'โหมดมืด'}
+    <button type="button" className="tb-btn tb-theme" onClick={onToggle} title={label} aria-label={label}>
+      <span className="tb-icon" aria-hidden="true">
+        {theme === THEME.DARK ? '☀️' : '🌙'}
+      </span>{' '}
+      <span className="tb-text">{label}</span>
     </button>
+  )
+}
+
+// ไอคอนออกจากระบบ (ประตู + ลูกศรออก)
+function LogoutIcon() {
+  return (
+    <svg className="tb-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="M16 17l5-5-5-5" />
+      <path d="M21 12H9" />
+    </svg>
   )
 }
 
@@ -80,8 +95,15 @@ export default function TitleBar({ profile, theme, onToggleTheme, signingOut, on
         <span aria-hidden="true">📘</span> <span className="tb-text">คู่มือ</span>
       </a>
       <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-      <button type="button" className="tb-btn tb-signout" onClick={onSignOut} disabled={signingOut}>
-        {signingOut ? 'กำลังออก…' : 'ออกจากระบบ'}
+      <button
+        type="button"
+        className="tb-btn tb-signout"
+        onClick={onSignOut}
+        disabled={signingOut}
+        title="ออกจากระบบ"
+        aria-label={signingOut ? 'กำลังออกจากระบบ' : 'ออกจากระบบ'}
+      >
+        <LogoutIcon /> <span className="tb-text">{signingOut ? 'กำลังออก…' : 'ออกจากระบบ'}</span>
       </button>
     </header>
   )
