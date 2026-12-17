@@ -4392,10 +4392,6 @@ button.shelf-code.golden {
   font-size: 13px;
 }
 
-.cost-editor {
-  width: min(560px, 92vw);
-}
-
 .cost-editor .panel-body {
   display: grid;
   gap: 12px;
