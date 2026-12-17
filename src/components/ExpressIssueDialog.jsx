@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatThaiDate } from '../lib/dateFormat.js'
 import {
+  DATE_MODE,
   EXPRESS_NOTE,
   PICK_SKIP,
   PICK_SPLIT,
@@ -116,7 +117,7 @@ function ChoicePicker({ row, byId, pick, onChange, disabled }) {
 }
 
 // หน้าต่าง "เบิกออกจาก CSV (Express)": ไฟล์รายงานใบกำกับสินค้าของฝ่ายขาย อ่านในเบราว์เซอร์ จับคู่รหัส ข้ามรายการที่เคยเบิก
-// ตรวจแล้วยืนยันทีเดียว (record_express_issue) วันที่เบิก = วันที่ในใบกำกับ
+// ตรวจแล้วยืนยันทีเดียว (record_express_issue) วันที่เบิก = วันนี้ (ค่าเริ่มต้น) หรือวันที่ในใบกำกับ
 export default function ExpressIssueDialog({ products, role, today, repository, onSaved, onClose }) {
   const [fileName, setFileName] = useState('')
   const [plan, setPlan] = useState(null)
@@ -127,6 +128,7 @@ export default function ExpressIssueDialog({ products, role, today, repository, 
   const [saving, setSaving] = useState(false)
   const [serverError, setServerError] = useState(null)
   const [confirmClose, setConfirmClose] = useState(false)
+  const [dateMode, setDateMode] = useState(DATE_MODE.TODAY)
 
   const active = products.filter((p) => p.active !== false)
   const byId = new Map(active.map((p) => [p.id, p]))
@@ -189,7 +191,7 @@ export default function ExpressIssueDialog({ products, role, today, repository, 
 
   const handleSave = async () => {
     setServerError(null)
-    const checked = buildExpressIssue(rows, picks, active, role, today)
+    const checked = buildExpressIssue(rows, picks, active, role, today, dateMode)
     setErrors(checked.errors)
     if (Object.keys(checked.errors).length > 0) {
       setServerError('มีรายการที่ยังไม่ถูกต้อง กรุณาแก้ไขช่องที่ขึ้นสีแดงก่อน')
@@ -268,7 +270,7 @@ export default function ExpressIssueDialog({ products, role, today, repository, 
                 เลือกไฟล์ CSV
               </label>
               <span className="dim pdf-hint">
-                รายงานใบกำกับสินค้า เรียงตามวันที่ จาก Express · วันที่เบิกตามใบกำกับ · หมายเหตุ "{EXPRESS_NOTE} เลขใบกำกับ ลูกค้า"
+                รายงานใบกำกับสินค้า เรียงตามวันที่ จาก Express · เลือกวันที่เบิกได้ · หมายเหตุ "{EXPRESS_NOTE} เลขใบกำกับ ลูกค้า"
               </span>
             </div>
 
@@ -282,6 +284,36 @@ export default function ExpressIssueDialog({ products, role, today, repository, 
               <p className="dim express-summary">
                 <span className="mono">{fileName}</span> · {invoiceCount} ใบกำกับ · {rows.length} รายการที่จะเบิก
               </p>
+            )}
+
+            {plan && (
+              <fieldset className="express-date" disabled={busy}>
+                <legend>วันที่เบิก</legend>
+                <label>
+                  <input
+                    type="radio"
+                    name="express-date-mode"
+                    checked={dateMode === DATE_MODE.TODAY}
+                    onChange={() => {
+                      setDateMode(DATE_MODE.TODAY)
+                      setErrors({})
+                    }}
+                  />{' '}
+                  วันนี้ ({formatThaiDate(today)}) <span className="dim">· วันที่จัดของออกจากคลัง</span>
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="express-date-mode"
+                    checked={dateMode === DATE_MODE.INVOICE}
+                    onChange={() => {
+                      setDateMode(DATE_MODE.INVOICE)
+                      setErrors({})
+                    }}
+                  />{' '}
+                  ตามวันที่ในใบกำกับ
+                </label>
+              </fieldset>
             )}
 
             {plan && plan.cancelled.length > 0 && (

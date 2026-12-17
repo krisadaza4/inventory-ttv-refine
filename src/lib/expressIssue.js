@@ -21,6 +21,9 @@ export const EXPRESS_CHOICES = {
   ],
 }
 
+// วันที่เบิก: วันนี้ (วันจัดของออกจากคลัง) หรือวันที่ในใบกำกับ
+export const DATE_MODE = { TODAY: 'today', INVOICE: 'invoice' }
+
 export const PICK_SKIP = 'skip' // ไม่ใช่สินค้าในสต็อก ไม่ต้องเบิก
 export const PICK_SPLIT = 'split' // แบ่งจำนวนหลายแบบ (เฉพาะรหัสใน EXPRESS_CHOICES)
 
@@ -252,8 +255,9 @@ function choiceParts(groups, choices, quantity, parts) {
 
 // รวมเป็นรายการที่จะส่ง และตรวจทุกแถว
 // picks = { [row.key]: { productId, split } } (ค่าจาก initialPick ที่ผู้ใช้แก้แล้ว)
+// dateMode = DATE_MODE.TODAY เบิกเป็นวันนี้ (ใบกำกับลงวันล่วงหน้าได้) / DATE_MODE.INVOICE เบิกตามวันที่ในใบกำกับ
 // คืน { items, lines, mappings, errors: { [row.key]: ข้อความ } }
-export function buildExpressIssue(rows, picks, products, role, today) {
+export function buildExpressIssue(rows, picks, products, role, today, dateMode = DATE_MODE.INVOICE) {
   const byId = new Map(products.map((p) => [p.id, p]))
   const items = []
   const lines = []
@@ -276,10 +280,11 @@ export function buildExpressIssue(rows, picks, products, role, today) {
       fail('วันที่ในใบกำกับไม่ถูกต้อง')
       continue
     }
-    if (row.date > today) {
-      fail('วันที่ในใบกำกับเป็นวันในอนาคต')
+    if (dateMode !== DATE_MODE.TODAY && row.date > today) {
+      fail('วันที่ในใบกำกับเป็นวันในอนาคต (เลือก "เบิกวันนี้" ถ้าจัดของออกวันนี้)')
       continue
     }
+    const movementDate = dateMode === DATE_MODE.TODAY ? today : row.date
     if (!(row.quantity > 0)) {
       fail('จำนวนในใบกำกับไม่ถูกต้อง')
       continue
@@ -310,10 +315,10 @@ export function buildExpressIssue(rows, picks, products, role, today) {
     }
 
     for (const part of parts) {
-      items.push({ productId: part.productId, quantity: part.quantity, note: expressNote(row, bundle), movementDate: row.date, rowKey: row.key })
+      items.push({ productId: part.productId, quantity: part.quantity, note: expressNote(row, bundle), movementDate, rowKey: row.key })
       totals.set(part.productId, (totals.get(part.productId) ?? 0) + part.quantity)
     }
-    lines.push({ invoice_no: row.invoiceNo, express_code: row.code, movement_date: row.date, customer: row.customer })
+    lines.push({ invoice_no: row.invoiceNo, express_code: row.code, movement_date: movementDate, customer: row.customer })
     if (r.kind === RESOLUTION.GUESS || r.kind === RESOLUTION.UNKNOWN || (r.kind === RESOLUTION.MAPPED && pick.productId !== r.productId)) {
       mappings.push({ express_code: row.code, product_id: pick.productId === PICK_SKIP ? null : pick.productId })
     }

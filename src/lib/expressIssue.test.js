@@ -4,6 +4,7 @@ import {
   PICK_SKIP,
   PICK_SPLIT,
   RESOLUTION,
+  DATE_MODE,
   buildExpressIssue,
   decodeExpressCsv,
   expressNote,
@@ -197,6 +198,18 @@ describe('วางแผนและตรวจการเบิก', () => {
     expect(Object.keys(viewer.errors)).toHaveLength(plan.rows.length)
     const past = buildExpressIssue(plan.rows.slice(0, 1), { [plan.rows[0].key]: { productId: 'kb7a', split: {} } }, products, 'staff', '2026-12-01')
     expect(past.errors[plan.rows[0].key]).toMatch('อนาคต')
+  })
+
+  it('เลือกเบิกวันนี้: ใบกำกับลงวันล่วงหน้าเบิกได้ และใช้วันนี้เป็นวันที่เบิก', () => {
+    const plan = planExpressIssue(invoices, context)
+    const row = plan.rows[0]
+    const picks = { [row.key]: { productId: 'kb7a', split: {} } }
+    const result = buildExpressIssue([row], picks, products, 'staff', '2026-12-01', DATE_MODE.TODAY)
+    expect(result.errors).toEqual({})
+    expect(result.items.map((i) => i.movementDate)).toEqual(['2026-12-01'])
+    expect(result.lines.map((l) => l.movement_date)).toEqual(['2026-12-01'])
+    const byInvoice = buildExpressIssue([row], picks, products, 'staff', '2026-12-20', DATE_MODE.INVOICE)
+    expect(byInvoice.items.map((i) => i.movementDate)).toEqual([row.date])
   })
 
   it('หมายเหตุไม่เกิน 200 ตัวอักษร', () => {
