@@ -13,12 +13,26 @@ export const EXPRESS_NOTE = 'ขายส่ง'
 // รหัส Express ที่มีสินค้าในระบบหลายแบบ ผู้เบิกต้องเลือกทุกครั้ง (แบ่งจำนวนได้)
 // แต่ละรหัส = รายการชิ้นส่วนที่ตัด 1 ชิ้นต่อ 1 ชุด แต่ละชิ้นเลือกแบบได้อิสระ
 // เช่น KB5A02VA (เตา + วาล์วอลูมิเนียม) เลือกเตา -K/-C และวาล์ว -K/-C แยกกัน
+// ตัวเลือกที่ขึ้นต้นด้วย @ คือชุดสินค้า (Bundle) เช่น @C30A = C30-A01 + IC30A
+// ช่องที่มีตัวเลือกเดียวก็ทำเป็นช่องเลือกไว้ เผื่ออนาคตมีแบบเพิ่ม (เพิ่มรหัสในรายการได้เลย)
+export const BUNDLE_OPTION = '@'
+const STOVE_VALVE = {
+  KB3: [['KB3A'], ['VAKB3']],
+  KB4: [['KB4'], ['VAKB4']],
+  KB7: [['KB7A'], ['VAKB7']],
+  KB8: [['KB8A'], ['VAKB8']],
+  KB10: [['KB10A'], ['VAKB10']],
+  C30: [['@C30A'], ['VAC30']],
+  C40: [['@C40A'], ['VAC40']],
+}
 export const EXPRESS_CHOICES = {
   KB5A02: [['KB5A02-K', 'KB5A02-C']],
   KB5A02VA: [
     ['KB5A02-K', 'KB5A02-C'],
     ['VAKB5-K', 'VAKB5-C'],
   ],
+  // ใบกำกับใช้ทั้งรหัสรุ่น (KB7) และรุ่น A (KB7A) = เตา + วาล์ว
+  ...Object.fromEntries(Object.entries(STOVE_VALVE).flatMap(([model, groups]) => [[model, groups], [`${model}A`, groups]])),
 }
 
 // วันที่เบิก: วันนี้ (วันจัดของออกจากคลัง) หรือวันที่ในใบกำกับ
@@ -152,11 +166,25 @@ export function resolveCode(code, { products, bundles = [], mappings = new Map()
   const key = normalizeCode(code)
   const choice = EXPRESS_CHOICES[key]
   if (choice) {
-    // groups = ชิ้นส่วนละ 1 กลุ่ม แต่ละกลุ่มคือ id สินค้าที่เลือกได้
+    // groups = ชิ้นส่วนละ 1 กลุ่ม แต่ละกลุ่มคือ id สินค้าที่เลือกได้ หรือ "@รหัสชุด" (ชิ้นส่วนอยู่ใน bundles)
+    const bundleOptions = {}
     const groups = choice.map((skus) =>
-      skus.map((sku) => products.find((p) => normalizeCode(p.sku) === sku)).filter(Boolean).map((p) => p.id),
+      skus
+        .map((sku) => {
+          if (sku.startsWith(BUNDLE_OPTION)) {
+            const bundle = bundles.find((b) => normalizeCode(b.sku) === sku.slice(1))
+            const usable = bundle && bundle.items.length > 0 && bundle.items.every((item) => products.some((p) => p.id === item.productId))
+            if (!usable) return null
+            bundleOptions[sku] = { sku: bundle.sku, items: bundle.items }
+            return sku
+          }
+          // รหัสตรงตัว หรือรหัสหลักตรงกัน (เช่น "KB10A (เตาครบชุด)")
+          const product = products.find((p) => normalizeCode(p.sku) === sku) ?? products.find((p) => baseSku(p.sku) === sku)
+          return product?.id ?? null
+        })
+        .filter(Boolean),
     )
-    return { kind: RESOLUTION.CHOICE, groups }
+    return { kind: RESOLUTION.CHOICE, groups, bundles: bundleOptions }
   }
   const exact = products.find((p) => normalizeCode(p.sku) === key) ?? products.find((p) => p.legacySku && normalizeCode(p.legacySku) === key)
   if (exact && !(exact.onHand <= 0 && bundles.some((b) => normalizeCode(b.sku) === key))) {
@@ -229,7 +257,13 @@ export function expressNote(row, bundle = null) {
 }
 
 // ชิ้นส่วนที่ตัดจากรหัสที่ต้องเลือกทุกครั้ง (เพิ่มลง parts) คืนข้อความผิดพลาด หรือ null
-function choiceParts(groups, choices, quantity, parts) {
+function choiceParts(resolution, choices, quantity, parts) {
+  const { groups, bundles = {} } = resolution
+  // ตัวเลือกที่เป็นชุด แตกเป็นชิ้นส่วน
+  const push = (id, amount) => {
+    if (bundles[id]) for (const item of bundles[id].items) parts.push({ productId: item.productId, quantity: amount * item.quantity })
+    else parts.push({ productId: id, quantity: amount })
+  }
   for (let i = 0; i < groups.length; i += 1) {
     const options = groups[i]
     const choice = choices[i] ?? { productId: '', split: {} }
@@ -241,11 +275,11 @@ function choiceParts(groups, choices, quantity, parts) {
         const amount = parseAmount(text)
         if (amount === null || amount <= 0) return 'จำนวนต้องเป็นตัวเลขมากกว่า 0'
         sum += amount
-        parts.push({ productId: id, quantity: amount })
+        push(id, amount)
       }
       if (Math.round(sum * 100) !== Math.round(quantity * 100)) return `จำนวนที่แบ่งรวมกันต้องเท่ากับ ${quantity} (ตอนนี้ ${sum})`
     } else if (options.includes(choice.productId)) {
-      parts.push({ productId: choice.productId, quantity })
+      push(choice.productId, quantity)
     } else {
       return 'กรุณาเลือกแบบสินค้า'
     }
@@ -302,7 +336,7 @@ export function buildExpressIssue(rows, picks, products, role, today, dateMode =
     } else if (pick.productId === PICK_SKIP && r.kind !== RESOLUTION.CHOICE) {
       parts = []
     } else if (r.kind === RESOLUTION.CHOICE) {
-      const message = choiceParts(r.groups, pick.choices ?? [], row.quantity, parts)
+      const message = choiceParts(r, pick.choices ?? [], row.quantity, parts)
       if (message) {
         fail(message)
         continue

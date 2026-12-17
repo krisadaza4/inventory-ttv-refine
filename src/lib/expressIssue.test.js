@@ -32,6 +32,10 @@ const products = [
   { id: 'pan', sku: 'C30-A01', onHand: 100 },
   { id: 'ic30', sku: 'IC30A', onHand: 100 },
   { id: 'kb7a', sku: 'KB7A (เตาครบชุด)', onHand: 300 },
+  { id: 'vakb7', sku: 'VAKB7', onHand: 300 },
+  { id: 'vakb10', sku: 'VAKB10', onHand: 10 },
+  { id: 'vac30', sku: 'VAC30', onHand: 100 },
+  { id: 'ikb10', sku: 'IKB10A (ไส้)', onHand: 10 },
 ]
 const bundles = [{ sku: 'C30A', items: [{ productId: 'pan', quantity: 1 }, { productId: 'ic30', quantity: 1 }] }]
 const context = { products, bundles, mappings: new Map() }
@@ -75,19 +79,29 @@ describe('อ่านไฟล์ CSV ใบกำกับของ Express', 
 
 describe('จับคู่รหัส Express กับสินค้า', () => {
   it('KB5A02 ต้องเลือก -K หรือ -C ทุกครั้ง', () => {
-    expect(resolveCode('KB5A02', context)).toEqual({ kind: RESOLUTION.CHOICE, groups: [['k', 'c']] })
+    expect(resolveCode('KB5A02', context)).toEqual({ kind: RESOLUTION.CHOICE, groups: [['k', 'c']], bundles: {} })
   })
-  it('C30A เป็นชุด แตกเป็น C30-A01 + IC30A', () => {
-    expect(resolveCode('C30A', context).kind).toBe(RESOLUTION.BUNDLE)
+  it('KB3/4/7/8/10 และ C30/C40 (ทั้งรหัสรุ่นและรุ่น A) เลือกเตา + วาล์ว แม้มีแบบเดียว', () => {
+    expect(resolveCode('KB7', context)).toEqual({ kind: RESOLUTION.CHOICE, groups: [['kb7a'], ['vakb7']], bundles: {} })
+    expect(resolveCode('KB10A', context).groups).toEqual([['kb10'], ['vakb10']])
+    // ยังไม่มีสินค้า KB3A / VAKB3 ในระบบ: ช่องว่าง เลือกไม่ได้
+    expect(resolveCode('KB3', context).groups).toEqual([[], []])
+    // เตา C30 = ชุด C30A (C30-A01 + IC30A)
+    expect(resolveCode('C30A', context)).toEqual({
+      kind: RESOLUTION.CHOICE,
+      groups: [['@C30A'], ['vac30']],
+      bundles: { '@C30A': bundles[0] },
+    })
+    expect(resolveCode('C30', context).groups).toEqual([['@C30A'], ['vac30']])
   })
-  it('รหัสตรง และเดาจากรหัสที่ขึ้นต้นตรงกัน (ไม่สับสนกับ KB10A-A02)', () => {
+  it('รหัสตรง และเดาจากรหัสที่ขึ้นต้นตรงกัน', () => {
     expect(resolveCode('IC30A', context)).toEqual({ kind: RESOLUTION.EXACT, productId: 'ic30' })
-    expect(resolveCode('KB10A', context)).toEqual({ kind: RESOLUTION.GUESS, productId: 'kb10' })
+    expect(resolveCode('IKB10A', context)).toEqual({ kind: RESOLUTION.GUESS, productId: 'ikb10' })
   })
   it('เดาไม่ได้ต้องเลือกเอง เลือกแล้วจำไว้ใช้ครั้งต่อไป', () => {
-    expect(resolveCode('KB7', context)).toEqual({ kind: RESOLUTION.UNKNOWN, candidates: [] })
-    const mappings = new Map([['KB7', 'kb7a'], ['VAT', null]])
-    expect(resolveCode('KB7', { ...context, mappings })).toEqual({ kind: RESOLUTION.MAPPED, productId: 'kb7a' })
+    expect(resolveCode('LTP023', context)).toEqual({ kind: RESOLUTION.UNKNOWN, candidates: [] })
+    const mappings = new Map([['LTP023', 'kb7a'], ['VAT', null]])
+    expect(resolveCode('LTP023', { ...context, mappings })).toEqual({ kind: RESOLUTION.MAPPED, productId: 'kb7a' })
     expect(resolveCode('VAT', { ...context, mappings })).toEqual({ kind: RESOLUTION.MAPPED, productId: PICK_SKIP })
   })
 })
@@ -160,35 +174,52 @@ describe('วางแผนและตรวจการเบิก', () => {
     expect(tooMany.errors[row.key]).toMatch('คงเหลือไม่พอ')
   })
 
-  it('ชุด C30A ตัดทั้งกะทะและไส้ รวมกับ IC30A แถวอื่นแล้วตรวจคงเหลือ', () => {
+  it('C30A เลือกเตาเป็นชุด (ตัดกะทะ + ไส้) และวาล์ว รวมกับ IC30A แถวอื่นแล้วตรวจคงเหลือ', () => {
     const plan = planExpressIssue(invoices.filter((i) => i.invoiceNo === 'NV6912062'), context)
-    const picks = Object.fromEntries(plan.rows.map((r) => [r.key, initialPick(r)]))
+    const [c30a, ic30a] = plan.rows
+    const picks = {
+      [c30a.key]: { choices: [{ productId: '@C30A', split: {} }, { productId: 'vac30', split: {} }] },
+      [ic30a.key]: initialPick(ic30a),
+    }
     const result = buildExpressIssue(plan.rows, picks, products, 'staff', '2026-12-16')
     expect(result.errors).toEqual({})
     expect(result.items.map((i) => [i.productId, i.quantity])).toEqual([
       ['pan', 50],
       ['ic30', 50],
+      ['vac30', 50],
       ['ic30', 50],
     ])
-    expect(result.items[0].note).toBe('ขายส่ง NV6912062 ลูกค้า ข (ชุด C30A)')
+    expect(buildExpressIssue([c30a], {}, products, 'staff', '2026-12-16').errors[c30a.key]).toBe('กรุณาเลือกแบบสินค้า')
+    const split = buildExpressIssue(
+      [c30a],
+      { [c30a.key]: { choices: [{ productId: PICK_SPLIT, split: { '@C30A': '50' } }, { productId: 'vac30', split: {} }] } },
+      products,
+      'staff',
+      '2026-12-16',
+    )
+    expect(split.items.map((i) => [i.productId, i.quantity])).toEqual([
+      ['pan', 50],
+      ['ic30', 50],
+      ['vac30', 50],
+    ])
     const low = products.map((p) => (p.id === 'ic30' ? { ...p, onHand: 99 } : p))
     expect(Object.keys(buildExpressIssue(plan.rows, picks, low, 'staff', '2026-12-16').errors)).toHaveLength(2)
   })
 
   it('จำรหัสที่ผู้ใช้เลือกหรือยืนยันจากการเดา รวมทั้งรายการที่ไม่ใช่สินค้า', () => {
-    const plan = planExpressIssue(invoices.filter((i) => ['NV6912061', 'NV6912064'].includes(i.invoiceNo)), context)
-    const [kb7, kb10] = plan.rows
-    const result = buildExpressIssue(plan.rows, { [kb7.key]: { productId: 'kb7a', split: {} } }, products, 'staff', '2026-12-16')
+    const plan = planExpressIssue(invoices.filter((i) => i.invoiceNo === 'NV6912063'), context)
+    const rows = plan.rows.filter((r) => ['IKB10A', 'LTP023'].includes(r.code))
+    const [ikb10, ltp] = rows
+    expect(ikb10.resolution.kind).toBe(RESOLUTION.GUESS)
+    const result = buildExpressIssue(rows, { [ltp.key]: { productId: 'kb7a', split: {} } }, products, 'staff', '2026-12-16')
     expect(result.errors).toEqual({})
     expect(result.mappings).toEqual([
-      { express_code: 'KB7', product_id: 'kb7a' },
-      { express_code: 'KB10A', product_id: 'kb10' },
+      { express_code: 'IKB10A', product_id: 'ikb10' },
+      { express_code: 'LTP023', product_id: 'kb7a' },
     ])
-    expect(result.lines.map((l) => l.invoice_no)).toEqual(['NV6912061', 'NV6912064'])
-    const skip = buildExpressIssue([kb7], { [kb7.key]: { productId: PICK_SKIP, split: {} } }, products, 'staff', '2026-12-16')
+    const skip = buildExpressIssue([ltp], { [ltp.key]: { productId: PICK_SKIP, split: {} } }, products, 'staff', '2026-12-16')
     expect(skip.items).toEqual([])
-    expect(skip.mappings).toEqual([{ express_code: 'KB7', product_id: null }])
-    expect(kb10.resolution.kind).toBe(RESOLUTION.GUESS)
+    expect(skip.mappings).toEqual([{ express_code: 'LTP023', product_id: null }])
   })
 
   it('บัญชีดูอย่างเดียวเบิกไม่ได้ และวันที่ในอนาคตไม่ผ่าน', () => {
@@ -196,20 +227,20 @@ describe('วางแผนและตรวจการเบิก', () => {
     const viewer = buildExpressIssue(plan.rows, {}, products, 'sales', '2026-12-16')
     expect(viewer.items).toEqual([])
     expect(Object.keys(viewer.errors)).toHaveLength(plan.rows.length)
-    const past = buildExpressIssue(plan.rows.slice(0, 1), { [plan.rows[0].key]: { productId: 'kb7a', split: {} } }, products, 'staff', '2026-12-01')
+    const past = buildExpressIssue(plan.rows.slice(0, 1), { [plan.rows[0].key]: { choices: [{ productId: 'kb7a', split: {} }, { productId: 'vakb7', split: {} }] } }, products, 'staff', '2026-12-01')
     expect(past.errors[plan.rows[0].key]).toMatch('อนาคต')
   })
 
   it('เลือกเบิกวันนี้: ใบกำกับลงวันล่วงหน้าเบิกได้ และใช้วันนี้เป็นวันที่เบิก', () => {
     const plan = planExpressIssue(invoices, context)
     const row = plan.rows[0]
-    const picks = { [row.key]: { productId: 'kb7a', split: {} } }
+    const picks = { [row.key]: { choices: [{ productId: 'kb7a', split: {} }, { productId: 'vakb7', split: {} }] } }
     const result = buildExpressIssue([row], picks, products, 'staff', '2026-12-01', DATE_MODE.TODAY)
     expect(result.errors).toEqual({})
-    expect(result.items.map((i) => i.movementDate)).toEqual(['2026-12-01'])
+    expect(result.items.map((i) => i.movementDate)).toEqual(['2026-12-01', '2026-12-01'])
     expect(result.lines.map((l) => l.movement_date)).toEqual(['2026-12-01'])
     const byInvoice = buildExpressIssue([row], picks, products, 'staff', '2026-12-20', DATE_MODE.INVOICE)
-    expect(byInvoice.items.map((i) => i.movementDate)).toEqual([row.date])
+    expect(byInvoice.items.map((i) => i.movementDate)).toEqual([row.date, row.date])
   })
 
   it('หมายเหตุไม่เกิน 200 ตัวอักษร', () => {

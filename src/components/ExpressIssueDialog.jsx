@@ -62,8 +62,22 @@ function ProductPicker({ row, products, value, onChange, disabled }) {
   )
 }
 
+// ตัวเลือกในช่องเลือกแบบ: สินค้า หรือชุดสินค้า (@รหัสชุด) คงเหลือของชุด = จำนวนชุดที่ประกอบได้จากชิ้นส่วน
+function choiceOption(id, bundles = {}, byId) {
+  const bundle = bundles[id]
+  if (!bundle) return byId.get(id)
+  const parts = bundle.items.map((item) => ({ product: byId.get(item.productId), quantity: item.quantity }))
+  if (parts.some((part) => !part.product)) return null
+  return {
+    id,
+    sku: bundle.sku,
+    name: `ชุด ${parts.map((part) => `${part.product.sku} ×${formatQuantity(part.quantity)}`).join(' + ')}`,
+    onHand: Math.min(...parts.map((part) => Math.floor(part.product.onHand / part.quantity))),
+  }
+}
+
 // เลือกแบบสินค้าของรหัสที่ต้องเลือกทุกครั้ง ชิ้นส่วนละ 1 ช่อง แบ่งจำนวนได้
-// เช่น KB5A02 → เตา -K / -C, KB5A02VA → เตา -K / -C และวาล์ว -K / -C เลือกแยกกัน
+// เช่น KB5A02 → เตา -K / -C, KB5A02VA → เตา -K / -C และวาล์ว -K / -C เลือกแยกกัน, KB7 → เตา + วาล์ว
 function ChoicePicker({ row, byId, pick, onChange, disabled }) {
   const choices = pick.choices ?? []
   const setChoice = (index, next) => {
@@ -73,7 +87,7 @@ function ChoicePicker({ row, byId, pick, onChange, disabled }) {
   return (
     <div className="express-picker">
       {row.resolution.groups.map((ids, index) => {
-        const options = ids.map((id) => byId.get(id)).filter(Boolean)
+        const options = ids.map((id) => choiceOption(id, row.resolution.bundles, byId)).filter(Boolean)
         const choice = choices[index] ?? { productId: '', split: {} }
         const base = options[0]?.sku.split('-')[0] ?? row.code
         return (
