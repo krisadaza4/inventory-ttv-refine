@@ -44,7 +44,7 @@ export default function ProductTable({ products, imageUrls, onMove, sort, onSort
             <SortHead sortKey="name" className="col-name" {...head}>
               <span className="show-sm">รหัส / </span>ชื่อสินค้า
             </SortHead>
-            <SortHead sortKey="category" className="hide-sm" {...head}>
+            <SortHead sortKey="category" className="hide-sm col-category" {...head}>
               หมวดหมู่
             </SortHead>
             <SortHead sortKey="onHand" className="num col-stock" title="ของดีพร้อมขาย (ไม่รวมรอซ่อม)" {...head}>
@@ -98,7 +98,7 @@ export default function ProductTable({ products, imageUrls, onMove, sort, onSort
                 {p.barcode && <div className="sub mono">{p.barcode}</div>}
                 <ShelfLocation product={p} placements={placementsByProduct?.get(p.id)} onOpenShelf={onOpenShelf} />
               </td>
-              <td className="hide-sm dim">{categoryLabel(p)}</td>
+              <td className="hide-sm dim col-category">{categoryLabel(p)}</td>
               {/* คอลัมน์คงเหลือไฮไลท์ให้นำสายตา ตัวเลขใช้สีตามสถานะ (ใกล้หมด / หมด) */}
               <td className={`num col-stock stock-${getStockStatus(p.onHand, p.reorderPoint)}`}>
                 <b>{formatQuantity(p.onHand)}</b>
