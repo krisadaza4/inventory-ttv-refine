@@ -112,7 +112,9 @@ function CostEditor({ row, repository, onSaved, onClose }) {
     <ProductDialog open label={`ราคาทุน ${product.sku}`} onRequestClose={() => !busy && onClose()}>
       <form className="panel cost-editor" onSubmit={save} noValidate>
         <div className="panel-head">
-          ราคาทุน · <span className="mono">{product.sku}</span>
+          <span>
+            ราคาทุน · <span className="mono">{product.sku}</span>
+          </span>
         </div>
         <div className="panel-body">
           {product.name !== product.sku && <p className="dim cost-editor-name">{product.name}</p>}
@@ -138,7 +140,7 @@ function CostEditor({ row, repository, onSaved, onClose }) {
                   aria-invalid={Boolean(error)}
                   autoFocus
                 />
-                <div className="hint">บาทต่อ{product.unit} ไม่รวม VAT ตามที่ฝ่ายบัญชีใช้ใน Express</div>
+                <div className="hint">บาทต่อ{product.unit} ใช้หลักเดียวกับทุนใน Express</div>
                 {error && <div className="err">{error}</div>}
               </div>
             </div>
@@ -424,9 +426,8 @@ export default function CostPage({ allProducts, loadState, repository }) {
                   <SortHead sortKey="repairValue" sort={sort} onSort={sortBy} className="num hide-sm">
                     มูลค่ารอซ่อม
                   </SortHead>
-                  <th className="cost-action-col">
-                    <span className="sr-only">แก้ไข</span>
-                  </th>
+                  {/* ไม่ใช้ .sr-only (absolute) ในตาราง: หลุดกรอบเลื่อนของตารางแล้วทำให้หน้ามือถือกว้างเกินจอ */}
+                  <th className="cost-action-col" aria-label="แก้ไข" />
                 </tr>
               </thead>
               <tbody>
