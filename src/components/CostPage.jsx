@@ -13,6 +13,7 @@ import {
   sortCostRows,
   summarizeCosts,
 } from '../lib/costs.js'
+import { readCostPlanSeen, saveCostPlanSeen, shouldShowCostPlan } from '../lib/costPlan.js'
 import { formatThaiDateTime, toIsoDate } from '../lib/dateFormat.js'
 import { PAGE } from '../lib/menu.js'
 import { formatQuantity } from '../lib/numberFormat.js'
@@ -20,6 +21,7 @@ import { costCategorySheet, costSheet } from '../lib/spreadsheet.js'
 import { searchProducts } from '../lib/stockRules.js'
 import { categoryLabel } from '../lib/subcategory.js'
 import ConfirmDialog from './ConfirmDialog.jsx'
+import CostPlanDialog from './CostPlanDialog.jsx'
 import ExportButton from './ExportButton.jsx'
 import PageHead from './PageHead.jsx'
 import ProductDialog from './ProductDialog.jsx'
@@ -240,6 +242,9 @@ export default function CostPage({ allProducts, loadState, repository }) {
   const [filter, setFilter] = useState(COST_FILTER.ALL)
   const [sort, setSort] = useState({ key: 'value', dir: 'desc' })
   const [editing, setEditing] = useState(null)
+  // แผนระบบ: เด้งทุกครั้งที่เข้าหน้า จนกว่าจะติ๊ก "ไม่แสดงอีก"
+  const [planSeen, setPlanSeen] = useState(() => !shouldShowCostPlan(readCostPlanSeen()))
+  const [planOpen, setPlanOpen] = useState(() => shouldShowCostPlan(readCostPlanSeen()))
 
   useEffect(() => {
     let active = true
@@ -288,6 +293,9 @@ export default function CostPage({ allProducts, loadState, repository }) {
         page={PAGE.COST}
         actions={
           <div className="head-actions">
+            <button type="button" className="btn" onClick={() => setPlanOpen(true)}>
+              ⓘ แผนระบบ
+            </button>
             <button type="button" className="btn" disabled title="รอรูปแบบไฟล์ราคาทุนจากฝ่ายบัญชี">
               นำเข้าจาก Express (เร็ว ๆ นี้)
             </button>
@@ -475,6 +483,18 @@ export default function CostPage({ allProducts, loadState, repository }) {
           </div>
         )}
       </div>
+
+      {planOpen && (
+        <CostPlanDialog
+          open
+          seen={planSeen}
+          onClose={(hide) => {
+            saveCostPlanSeen(hide)
+            setPlanSeen(hide)
+            setPlanOpen(false)
+          }}
+        />
+      )}
 
       {editing && allRows.some((r) => r.product.id === editing) && (
         <CostEditor
