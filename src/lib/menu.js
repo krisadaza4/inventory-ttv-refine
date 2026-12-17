@@ -46,6 +46,24 @@ export function getMenu(role) {
     .filter((group) => group.items.length > 0)
 }
 
+// แถบล่างของมือถือ: ไม่เกิน 5 ปุ่ม ถ้าเมนูมากกว่านั้น แสดง 4 ปุ่มหลัก + ปุ่ม ⋯ เพิ่มเติม (รวมเมนูที่เหลือ)
+export const MOBILE_MAX = 5
+const MOBILE_PRIMARY = [PAGE.PRODUCTS, PAGE.MOVE, PAGE.HISTORY, PAGE.SALES]
+
+// คืน { primary: [item], more: [item] } เรียงตามลำดับเมนู
+export function getMobileMenu(role) {
+  const items = getMenu(role).flatMap((group) => group.items)
+  if (items.length <= MOBILE_MAX) return { primary: items, more: [] }
+  const slots = MOBILE_MAX - 1
+  const wanted = MOBILE_PRIMARY.filter((page) => items.some((item) => item.page === page))
+  for (const item of items) {
+    if (wanted.length >= slots) break
+    if (!wanted.includes(item.page)) wanted.push(item.page)
+  }
+  const keep = new Set(wanted.slice(0, slots))
+  return { primary: items.filter((item) => keep.has(item.page)), more: items.filter((item) => !keep.has(item.page)) }
+}
+
 export function getPageInfo(page) {
   for (const group of MENU) {
     const item = group.items.find((i) => i.page === page)

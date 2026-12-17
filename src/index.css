@@ -1938,29 +1938,93 @@ td.mono,
   }
 }
 
-/* ปุ่มหน้าแรกในเมนู: แสดงเฉพาะแถบล่างของมือถือ (คอมพิวเตอร์ใช้ปุ่มบนแถบบน) */
-.nav-item.nav-home {
+/* มือถือ: แถบล่างใช้ .nav-mobile (ไม่เกิน 5 ปุ่ม + ⋯ เพิ่มเติม) แทนกลุ่มเมนูของคอมพิวเตอร์ */
+.nav-mobile {
   display: none;
-  --tone: #0d9488;
-  --tone-bg: #ccfbf1;
+}
+
+.nav-item.nav-more,
+.nav-item[data-page='shelf'],
+.nav-item[data-page='users'] {
+  --tone: #64748b;
+  --tone-bg: #f1f5f9;
+}
+
+.nav-item.nav-more .nav-icon {
+  font-weight: 700;
 }
 
 @media (max-width: 760px) {
-  .nav-item.nav-home {
-    display: flex;
-  }
-
   .titlebar .tb-home {
     display: none;
   }
 
-  /* ทุกปุ่มในแถบล่างกว้างเท่ากัน */
   .sidebar .nav-group {
+    display: none;
+  }
+
+  /* ทุกปุ่มในแถบล่างกว้างเท่ากัน */
+  .sidebar .nav-mobile {
     display: contents;
   }
 
   .sidebar .nav-item {
     flex: 1 1 0;
+  }
+
+  /* แผ่นเมนูเพิ่มเติม: เลื่อนขึ้นจากด้านล่าง อยู่เหนือแถบเมนู */
+  .more-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: flex-end;
+  }
+
+  .more-sheet {
+    width: 100%;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    padding: 12px 12px calc(16px + env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.25);
+  }
+
+  .more-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 600;
+    color: var(--text-h);
+    margin-bottom: 10px;
+  }
+
+  .more-sheet-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .more-sheet-grid .nav-item {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 10px;
+    font-size: 15px;
+    text-align: left;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .more-sheet-grid .nav-item .nav-icon {
+    width: 40px;
+    height: 36px;
+    font-size: 20px;
+  }
+
+  .more-sheet-grid .more-label {
+    min-width: 0;
   }
 }
 

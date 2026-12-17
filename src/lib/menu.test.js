@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PAGE, getMenu, getPageInfo } from './menu.js'
+import { MOBILE_MAX, PAGE, getMenu, getMobileMenu, getPageInfo } from './menu.js'
 import { ROLE } from './roles.js'
 
 const pagesOf = (menu) => menu.flatMap((group) => group.items.map((item) => item.page))
@@ -51,5 +51,28 @@ describe('getPageInfo', () => {
     expect(getPageInfo(PAGE.SHELF)).toMatchObject({ label: 'ผังชั้นวาง', group: 'งานประจำวัน' })
     expect(getPageInfo(PAGE.ADJUST)).toMatchObject({ label: 'ปรับยอดสินค้า', group: 'งานประจำวัน' })
     expect(getPageInfo(PAGE.USERS)).toMatchObject({ label: 'จัดการผู้ใช้', group: 'ผู้ดูแล' })
+  })
+})
+
+describe('getMobileMenu', () => {
+  const pages = (items) => items.map((item) => item.page)
+
+  it('Developer: 4 ปุ่มหลัก + เมนูที่เหลืออยู่ใน ⋯ เพิ่มเติม', () => {
+    const { primary, more } = getMobileMenu(ROLE.ADMIN)
+    expect(pages(primary)).toEqual([PAGE.PRODUCTS, PAGE.MOVE, PAGE.HISTORY, PAGE.SALES])
+    expect(pages(more)).toEqual([PAGE.SHELF, PAGE.ADJUST, PAGE.MANAGE, PAGE.USERS])
+  })
+
+  it('Store/QC: ⋯ มีผัง ปรับยอด จัดการ', () => {
+    expect(pages(getMobileMenu(ROLE.STORE_QC).more)).toEqual([PAGE.SHELF, PAGE.ADJUST, PAGE.MANAGE])
+  })
+
+  it('บทบาทที่มีไม่เกิน 5 เมนู แสดงครบ ไม่มีปุ่ม ⋯', () => {
+    for (const role of [ROLE.MANAGER, ROLE.STAFF, ROLE.SALES]) {
+      const { primary, more } = getMobileMenu(role)
+      expect(more).toEqual([])
+      expect(pages(primary)).toEqual(pagesOf(getMenu(role)))
+      expect(primary.length).toBeLessThanOrEqual(MOBILE_MAX)
+    }
   })
 })

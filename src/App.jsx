@@ -445,7 +445,6 @@ function Workspace({ profile, userId, repository, theme, onToggleTheme, signingO
           role={profile.role}
           page={currentPage}
           onChange={setPage}
-          onHome={goHome}
         />
       }
       statusBar={{
