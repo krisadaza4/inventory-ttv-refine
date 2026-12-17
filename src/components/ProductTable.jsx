@@ -89,7 +89,7 @@ export default function ProductTable({ products, imageUrls, onMove, sort, onSort
               <td className="thumb-col">
                 <ProductThumb url={imageUrls[p.imagePath]} name={p.name} size="row" />
               </td>
-              <td className="mono hide-sm">{p.sku}</td>
+              <td className="mono hide-sm col-sku">{p.sku}</td>
               <td className="col-name">
                 {/* มือถือไม่มีคอลัมน์รหัส แสดงรหัสบรรทัดแรกเหนือชื่อ */}
                 {p.name !== p.sku && <div className="mono show-sm sku-first">{p.sku}</div>}

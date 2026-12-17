@@ -631,6 +631,13 @@ th.num {
   .product-table .col-name {
     width: 230px;
     max-width: 230px;
+    /* คำยาวไม่มีเว้นวรรค (เช่น FM205E,205A,FM266) ตัดในช่อง ไม่ล้นไปคอลัมน์ถัดไป */
+    overflow-wrap: anywhere;
+  }
+
+  /* รหัสสินค้าบรรทัดเดียว */
+  .product-table .col-sku {
+    white-space: nowrap;
   }
 
   /* หมวดหมู่ › หมวดย่อย ไม่เกิน 2 บรรทัด */
