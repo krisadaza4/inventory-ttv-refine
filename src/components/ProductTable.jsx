@@ -1,5 +1,5 @@
 import { formatQuantity } from '../lib/numberFormat.js'
-import { MOVEMENT_TYPE, getStockStatus } from '../lib/stockRules.js'
+import { MOVEMENT_TYPE, getStockStatus, totalQty } from '../lib/stockRules.js'
 import ProductThumb from './ProductThumb.jsx'
 import { cellKey } from '../lib/shelf.js'
 import SortHead from './SortHead.jsx'
@@ -41,7 +41,7 @@ export default function ProductTable({ products, imageUrls, onMove, sort, onSort
             <SortHead sortKey="sku" className="hide-sm" {...head}>
               รหัส
             </SortHead>
-            <SortHead sortKey="name" {...head}>
+            <SortHead sortKey="name" className="col-name" {...head}>
               <span className="show-sm">รหัส / </span>ชื่อสินค้า
             </SortHead>
             <SortHead sortKey="category" className="hide-sm" {...head}>
@@ -57,6 +57,9 @@ export default function ProductTable({ products, imageUrls, onMove, sort, onSort
               {...head}
             >
               รอซ่อม
+            </SortHead>
+            <SortHead sortKey="total" className="num hide-sm" title="คงเหลือ (พร้อมใช้) + รอซ่อม" {...head}>
+              ยอดรวม
             </SortHead>
             <th className="hide-sm">หน่วย</th>
             <SortHead sortKey="reorderPoint" className="num hide-sm" {...head}>
@@ -87,7 +90,7 @@ export default function ProductTable({ products, imageUrls, onMove, sort, onSort
                 <ProductThumb url={imageUrls[p.imagePath]} name={p.name} size="row" />
               </td>
               <td className="mono hide-sm">{p.sku}</td>
-              <td>
+              <td className="col-name">
                 {/* มือถือไม่มีคอลัมน์รหัส แสดงรหัสบรรทัดแรกเหนือชื่อ */}
                 {p.name !== p.sku && <div className="mono show-sm sku-first">{p.sku}</div>}
                 <span className="product-name">{p.name}</span>
@@ -102,6 +105,7 @@ export default function ProductTable({ products, imageUrls, onMove, sort, onSort
                 <span className="show-sm dim"> {p.unit}</span>
               </td>
               <td className="num hide-sm">{p.repairQty > 0 ? formatQuantity(p.repairQty) : '–'}</td>
+              <td className="num hide-sm">{formatQuantity(totalQty(p))}</td>
               <td className="hide-sm">{p.unit}</td>
               <td className="num hide-sm dim">{formatQuantity(p.reorderPoint)}</td>
               <td className="num hide-sm">{p.avgMonthlySales === null ? '–' : formatQuantity(p.avgMonthlySales)}</td>

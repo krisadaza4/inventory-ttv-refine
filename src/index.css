@@ -626,6 +626,14 @@ th.num {
   color: var(--muted);
 }
 
+/* จอใหญ่: จำกัดความกว้างคอลัมน์ชื่อสินค้า (ป้ายที่เก็บตัดขึ้นบรรทัดใหม่แทน) */
+@media (min-width: 761px) {
+  .product-table .col-name {
+    width: 260px;
+    max-width: 260px;
+  }
+}
+
 /* มือถือ: รหัสสินค้าบรรทัดแรกเหนือชื่อในตารางสินค้า */
 .sku-first {
   font-weight: 700;

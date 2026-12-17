@@ -17,6 +17,7 @@ import {
   NO_LOCATION,
   quantityAfter,
   sortProducts,
+  totalQty,
   searchProducts,
   signedQuantity,
   sortByStockStatus,
@@ -331,6 +332,13 @@ describe('sortProducts', () => {
   it('ตัวเลขและข้อความ', () => {
     expect(skus(sortProducts(products, 'onHand', 'desc'))).toEqual(['B', 'C', 'A'])
     expect(skus(sortProducts(products, 'sku', 'asc'))).toEqual(['A', 'B', 'C'])
+  })
+
+  it('ยอดรวม = คงเหลือ + รอซ่อม', () => {
+    const withRepair = products.map((p) => (p.sku === 'A' ? { ...p, repairQty: 20 } : p))
+    expect(totalQty({ onHand: 4268, repairQty: 249 })).toBe(4517)
+    expect(totalQty({ onHand: 5 })).toBe(5)
+    expect(skus(sortProducts(withRepair, 'total', 'desc'))).toEqual(['A', 'B', 'C'])
   })
 
   it('ค่าว่างอยู่ท้ายเสมอ', () => {

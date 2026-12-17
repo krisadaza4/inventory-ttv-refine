@@ -236,12 +236,16 @@ export function filterProducts(products, filters = {}) {
   })
 }
 
-// เรียงตามหัวคอลัมน์ key: 'status' | 'sku' | 'name' | 'category' | 'onHand' | 'repairQty' | 'reorderPoint' | 'avgMonthlySales'
+// ยอดรวม = คงเหลือ (ของดี) + รอซ่อม
+export const totalQty = (p) => toAmount(toAmount(p.onHand ?? 0) + toAmount(p.repairQty ?? 0))
+
+// เรียงตามหัวคอลัมน์ key: 'status' | 'sku' | 'name' | 'category' | 'onHand' | 'repairQty' | 'total' | 'reorderPoint' | 'avgMonthlySales'
 // dir: 'asc' | 'desc' สถานะ asc = หมด → ใกล้หมด → ปกติ ค่าว่าง (เช่น ไม่มียอดเฉลี่ย) อยู่ท้ายเสมอ
 export function sortProducts(products, key, dir) {
   const sign = dir === 'desc' ? -1 : 1
   const value = (p) => {
     if (key === 'status') return STATUS_ORDER.indexOf(getStockStatus(p.onHand, p.reorderPoint))
+    if (key === 'total') return totalQty(p)
     // หมวดหมู่เรียงต่อด้วยหมวดย่อย
     if (key === 'category') return `${p.category ?? ''} ${p.subcategory ?? ''}`
     if (key === 'sku' || key === 'name') return String(p[key] ?? '')
