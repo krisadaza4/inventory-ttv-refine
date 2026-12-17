@@ -73,11 +73,12 @@ const newProduct = {
 const outMovement = { productId: 'p1', type: 'out', quantity: '5', movementDate: '2026-09-29' }
 
 describe('createRepository', () => {
-  it('มีเฉพาะฟังก์ชันตามที่ออกแบบ ลบได้เฉพาะสินค้าผ่าน delete_products', () => {
+  it('มีเฉพาะฟังก์ชันตามที่ออกแบบ ลบได้เฉพาะสินค้าผ่าน delete_products (และล้างราคาทุน)', () => {
     const repo = createRepository(fakeClient({ data: [], error: null }))
     expect(Object.keys(repo).sort()).toEqual([
       'addPlacement',
       'createUser',
+      'deleteProductCost',
       'deleteProducts',
       'deleteZone',
       'getBackupDownloadUrl',
@@ -90,6 +91,7 @@ describe('createRepository', () => {
       'listAllMovements',
       'listBackupFiles',
       'listBundles',
+      'listCostHistory',
       'listExpressIssued',
       'listExpressMappings',
       'listFloorFeatures',
@@ -97,6 +99,7 @@ describe('createRepository', () => {
       'listMonthlySales',
       'listMovements',
       'listPlacements',
+      'listProductCosts',
       'listProducts',
       'listShelfLayout',
       'listUsers',
@@ -112,6 +115,7 @@ describe('createRepository', () => {
       'saveBundle',
       'saveCell',
       'saveProduct',
+      'saveProductCost',
       'saveZone',
       'setProductActive',
       'setProductsActive',

@@ -1376,6 +1376,11 @@ a.tb-btn {
   --tone-bg: #ede9fe;
 }
 
+.nav-item[data-page='cost'] {
+  --tone: #ca8a04;
+  --tone-bg: #fef3c7;
+}
+
 /* เมนูที่เลือก: กล่องไอคอนสีเข้ม ตัวอักษรขาว */
 .nav-item.on .nav-icon {
   color: #fff;
@@ -4322,5 +4327,127 @@ button.shelf-code.golden {
 @media (max-width: 767px) {
   .express-table td.cell-wide {
     min-width: 0;
+  }
+}
+
+/* ต้นทุนสินค้า (v1.39.0) */
+.cost-note {
+  margin: -6px 0 12px;
+  font-size: 13px;
+}
+
+.cost-stats {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.cost-stats .stat b {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.cost-stats .stat small {
+  display: block;
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.cost-groups {
+  margin-bottom: 12px;
+}
+
+.cost-groups > summary {
+  cursor: pointer;
+  padding: 12px 14px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.cost-groups[open] > summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.cost-table td.num,
+.cost-groups td.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cost-source {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.cost-source.manual {
+  color: #b45309;
+}
+
+.cost-action-col {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.btn.cost-edit-btn {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
+.cost-editor {
+  width: min(560px, 92vw);
+}
+
+.cost-editor .panel-body {
+  display: grid;
+  gap: 12px;
+}
+
+.cost-editor-name {
+  margin: 0;
+}
+
+.cost-editor .hint {
+  margin: 0;
+}
+
+.cost-history {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  font-size: 13px;
+}
+
+.cost-history-head {
+  font-weight: 600;
+  color: var(--text-h);
+  margin-bottom: 6px;
+}
+
+.cost-history ul {
+  margin: 0;
+  padding-left: 18px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.cost-history p {
+  margin: 0;
+}
+
+.cost-editor .form-actions .cost-clear {
+  margin-right: auto;
+}
+
+@media (max-width: 1100px) {
+  .cost-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .cost-stats .stat b {
+    font-size: 18px;
+  }
+
+  .cost-table .sub {
+    max-width: 140px;
   }
 }

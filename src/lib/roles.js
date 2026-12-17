@@ -57,6 +57,13 @@ export function canIssueFromPdf(role) {
   return FULL_ACCESS.has(role)
 }
 
+// ราคาทุนสินค้า (ข้อมูลลับ): Developer, MD, ฝ่ายบัญชี เท่านั้น ผู้ใช้กำหนด 2026-12-17 (Store/QC ไม่เห็น)
+// ฐานข้อมูลตรวจซ้ำด้วย can_view_costs() ใน RLS ของ product_costs
+const CAN_VIEW_COSTS = new Set([ROLE.ADMIN, ROLE.MANAGER, ROLE.ACCOUNTING])
+export function canViewCosts(role) {
+  return CAN_VIEW_COSTS.has(role)
+}
+
 // รับเข้า / เบิกออก / ส่งซ่อม / ซ่อมเสร็จ
 export function canRecordMovements(role) {
   return CAN_RECORD.has(role)

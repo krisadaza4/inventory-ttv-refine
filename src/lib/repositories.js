@@ -34,6 +34,7 @@ import {
   toBackupLog,
   toOffsiteLog,
 } from './autoBackup.js'
+import { COST_COLUMNS, COST_HISTORY_COLUMNS, toCostHistory, toManualCostRow, toProductCost } from './costs.js'
 import { isPlainCell } from './shelf.js'
 import { groupIdsByValue } from './bulkEdit.js'
 import { IMAGE_BUCKET, IMAGE_URL_TTL, LOGO_PATH, imagePathFor } from './productImages.js'
@@ -508,6 +509,52 @@ export function createRepository(client) {
         if (data.length < EXPORT_PAGE_SIZE) break
       }
       return { sales: all, error: null }
+    },
+
+    // ราคาทุนสินค้า: อ่านได้เฉพาะ Developer / MD / ฝ่ายบัญชี (RLS) บทบาทอื่นได้รายการว่าง
+    async listProductCosts() {
+      const all = []
+      for (let from = 0; from < EXPORT_MAX_ROWS; from += EXPORT_PAGE_SIZE) {
+        const { data, error } = await run(() =>
+          client
+            .from('product_costs')
+            .select(COST_COLUMNS)
+            .order('product_id', { ascending: true })
+            .range(from, from + EXPORT_PAGE_SIZE - 1),
+        )
+        if (error) return { costs: [], error }
+        all.push(...data.map(toProductCost))
+        if (data.length < EXPORT_PAGE_SIZE) break
+      }
+      return { costs: all, error: null }
+    },
+
+    // กรอกทุนเอง (ไม่มีแล้วเพิ่ม มีแล้วแก้ทับ) ฐานข้อมูลบันทึกประวัติให้เอง
+    async saveProductCost(cost) {
+      const { error } = await run(() =>
+        client.from('product_costs').upsert(toManualCostRow(cost), { onConflict: 'product_id' }),
+      )
+      return { error }
+    },
+
+    // ล้างทุนของสินค้า (กลับเป็น "ยังไม่มีทุน") ประวัติยังอยู่
+    async deleteProductCost(productId) {
+      const { error } = await run(() => client.from('product_costs').delete().eq('product_id', productId))
+      return { error }
+    },
+
+    // ประวัติการเปลี่ยนทุนของสินค้า ล่าสุดก่อน
+    async listCostHistory(productId, limit = 20) {
+      const { data, error } = await run(() =>
+        client
+          .from('product_cost_history')
+          .select(COST_HISTORY_COLUMNS)
+          .eq('product_id', productId)
+          .order('changed_at', { ascending: false })
+          .order('id', { ascending: false })
+          .limit(limit),
+      )
+      return { history: error ? [] : data.map(toCostHistory), error }
     },
 
     // นำเข้ายอดขายรายเดือน (admin): มีแล้วแก้ทับ ไม่มีเพิ่มใหม่ ทีละ IMPORT_BATCH_SIZE

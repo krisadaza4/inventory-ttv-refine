@@ -26,6 +26,7 @@ const HistoryPage = lazyPage(() => import('./components/HistoryPage.jsx'))
 const MonthlySalesPage = lazyPage(() => import('./components/MonthlySalesPage.jsx'))
 const ShelfMapPage = lazyPage(() => import('./components/ShelfMapPage.jsx'))
 const UsersPage = lazyPage(() => import('./components/UsersPage.jsx'))
+const CostPage = lazyPage(() => import('./components/CostPage.jsx'))
 
 // หน้าก่อนเข้าโปรแกรม: เข้าสู่ระบบ, กำลังตรวจ, ตั้งค่าไม่ครบ, ไม่มี profile
 function Gate({ children, theme, onToggleTheme }) {
@@ -544,6 +545,9 @@ function Workspace({ profile, userId, repository, theme, onToggleTheme, signingO
             loadState={loadState}
             repository={repository}
           />
+        )}
+        {currentPage === PAGE.COST && (
+          <CostPage allProducts={allProducts} loadState={loadState} repository={repository} />
         )}
       </Suspense>
     </AppShell>

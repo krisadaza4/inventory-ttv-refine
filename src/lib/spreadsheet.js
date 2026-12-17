@@ -108,6 +108,36 @@ export function monthlySalesSheet(rows) {
   ]
 }
 
+// ต้นทุนสินค้า: ทุนต่อหน่วย × คงเหลือในระบบ (ยังไม่มีทุน = ช่องว่าง)
+const MONEY_FORMAT = '#,##0.00'
+const money = (value) => (value === null || value === undefined ? text('') : { value: Number(value), type: Number, format: MONEY_FORMAT })
+const COST_SOURCE_TEXT = { express: 'Express', manual: 'กรอกเอง' }
+
+export function costSheet(rows) {
+  return [
+    header(['รหัสสินค้า', 'ชื่อสินค้า', 'หมวดหมู่', 'หน่วย', 'ทุน/หน่วย', 'ที่มา', 'คงเหลือ', 'มูลค่าคงเหลือ', 'รอซ่อม', 'มูลค่ารอซ่อม']),
+    ...rows.map((r) => [
+      text(r.product.sku),
+      text(r.product.name),
+      text(r.product.subcategory ? `${r.product.category} › ${r.product.subcategory}` : r.product.category),
+      text(r.product.unit),
+      r.unitCost === null ? text('') : { value: r.unitCost, type: Number, format: '#,##0.00##' },
+      text(r.cost ? COST_SOURCE_TEXT[r.cost.source] ?? r.cost.source : 'ยังไม่มีทุน'),
+      number(r.product.onHand),
+      money(r.value),
+      number(r.product.repairQty),
+      money(r.repairValue),
+    ]),
+  ]
+}
+
+export function costCategorySheet(groups) {
+  return [
+    header(['หมวดหมู่', 'จำนวนสินค้า', 'มีทุนแล้ว', 'มูลค่าคงเหลือ', 'มูลค่ารอซ่อม']),
+    ...groups.map((g) => [text(g.category), number(g.count), number(g.withCost), money(g.stockValue), money(g.repairValue)]),
+  ]
+}
+
 // ยอดเบิกออกตามช่วงวันที่ (หน้ายอดขายรายเดือน เมื่อเลือกวันที่)
 export function issueRangeSheet(rows) {
   return [

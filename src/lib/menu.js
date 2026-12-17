@@ -1,4 +1,4 @@
-import { canAdjust, canManageProducts, canManageUsers, canRecordMovements } from './roles.js'
+import { canAdjust, canManageProducts, canManageUsers, canRecordMovements, canViewCosts } from './roles.js'
 
 export const PAGE = {
   PRODUCTS: 'products',
@@ -7,6 +7,7 @@ export const PAGE = {
   ADJUST: 'adjust',
   HISTORY: 'history',
   SALES: 'sales',
+  COST: 'cost',
   MANAGE: 'manage',
   USERS: 'users',
 }
@@ -22,6 +23,7 @@ const MENU = [
       { page: PAGE.ADJUST, label: 'ปรับยอดสินค้า', short: 'ปรับยอด', icon: '±', adjustOnly: true },
       { page: PAGE.HISTORY, label: 'ประวัติการเคลื่อนไหว', short: 'ประวัติ', icon: '☰' },
       { page: PAGE.SALES, label: 'ยอดขายรายเดือน', short: 'ยอดขาย', icon: '▤' },
+      { page: PAGE.COST, label: 'ต้นทุนสินค้า', short: 'ต้นทุน', icon: '฿', costOnly: true },
     ],
   },
   {
@@ -35,11 +37,13 @@ const MENU = [
 
 // recordOnly = หน้าที่ใช้บันทึกรายการ (ดูอย่างเดียวไม่เห็น) adjustOnly = หน้าปรับยอด (admin / Store/QC)
 // manageOnly = จัดการสินค้า (admin / Store/QC) usersOnly = จัดการผู้ใช้ (admin / กรรมการผู้จัดการ) กลุ่มที่ไม่เหลือหน้าไม่แสดง
+// costOnly = ต้นทุนสินค้า (admin / กรรมการผู้จัดการ / ฝ่ายบัญชี)
 const allowedFor = (role) => (item) =>
   (!item.recordOnly || canRecordMovements(role)) &&
   (!item.adjustOnly || canAdjust(role)) &&
   (!item.manageOnly || canManageProducts(role)) &&
-  (!item.usersOnly || canManageUsers(role))
+  (!item.usersOnly || canManageUsers(role)) &&
+  (!item.costOnly || canViewCosts(role))
 
 export function getMenu(role) {
   return MENU.map((group) => ({ ...group, items: group.items.filter(allowedFor(role)) }))
