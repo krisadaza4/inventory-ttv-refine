@@ -16,23 +16,36 @@ export const EXPRESS_NOTE = 'ขายส่ง'
 // ตัวเลือกที่ขึ้นต้นด้วย @ คือชุดสินค้า (Bundle) เช่น @C30A = C30-A01 + IC30A
 // ช่องที่มีตัวเลือกเดียวก็ทำเป็นช่องเลือกไว้ เผื่ออนาคตมีแบบเพิ่ม (เพิ่มรหัสในรายการได้เลย)
 export const BUNDLE_OPTION = '@'
-const STOVE_VALVE = {
-  KB3: [['KB3A'], ['VAKB3']],
-  KB4: [['KB4'], ['VAKB4']],
-  KB7: [['KB7A'], ['VAKB7']],
-  KB8: [['KB8A'], ['VAKB8']],
-  KB10: [['KB10A'], ['VAKB10']],
-  C30: [['@C30A'], ['VAC30']],
-  C40: [['@C40A'], ['VAC40']],
+// รุ่นเตา: เตา (stove) ไส้เตา (insert) วาล์ว (valve)
+const STOVE_MODELS = {
+  KB3: { stove: ['KB3A'], insert: ['IKB3A'], valve: ['VAKB3'] },
+  KB4: { stove: ['KB4'], insert: ['IKB4A'], valve: ['VAKB4'] },
+  KB7: { stove: ['KB7A'], insert: ['IKB7A'], valve: ['VAKB7'] },
+  KB8: { stove: ['KB8A'], insert: ['IKB8A'], valve: ['VAKB8'] },
+  KB10: { stove: ['KB10A'], insert: ['IKB10A'], valve: ['VAKB10'] },
+  C30: { stove: ['@C30A'], insert: ['IC30A'], valve: ['VAC30'] },
+  C40: { stove: ['@C40A'], insert: ['IC40A'], valve: ['VAC40'] },
 }
+// รหัสใน Express (ทั้งรหัสรุ่น KB7 และรุ่น A KB7A):
+// KB7A = เตาอย่างเดียว (1 ช่อง) · KB7AVA = เตา + วาล์ว (2 ช่อง) · IKB7AVA = ไส้ + วาล์ว (2 ช่อง)
+// ไส้ที่ไม่มีวาล์ว (IKB7A) ไม่อยู่ในรายการนี้ ใช้การจับคู่รหัสตามปกติ
+const stoveChoices = () =>
+  Object.fromEntries(
+    Object.entries(STOVE_MODELS).flatMap(([model, { stove, insert, valve }]) =>
+      ['', 'A'].flatMap((suffix) => [
+        [`${model}${suffix}`, [stove]],
+        [`${model}${suffix}VA`, [stove, valve]],
+        [`I${model}${suffix}VA`, [insert, valve]],
+      ]),
+    ),
+  )
 export const EXPRESS_CHOICES = {
   KB5A02: [['KB5A02-K', 'KB5A02-C']],
   KB5A02VA: [
     ['KB5A02-K', 'KB5A02-C'],
     ['VAKB5-K', 'VAKB5-C'],
   ],
-  // ใบกำกับใช้ทั้งรหัสรุ่น (KB7) และรุ่น A (KB7A) = เตา + วาล์ว
-  ...Object.fromEntries(Object.entries(STOVE_VALVE).flatMap(([model, groups]) => [[model, groups], [`${model}A`, groups]])),
+  ...stoveChoices(),
 }
 
 // วันที่เบิก: วันนี้ (วันจัดของออกจากคลัง) หรือวันที่ในใบกำกับ

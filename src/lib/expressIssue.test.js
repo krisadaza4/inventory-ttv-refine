@@ -81,18 +81,22 @@ describe('จับคู่รหัส Express กับสินค้า', (
   it('KB5A02 ต้องเลือก -K หรือ -C ทุกครั้ง', () => {
     expect(resolveCode('KB5A02', context)).toEqual({ kind: RESOLUTION.CHOICE, groups: [['k', 'c']], bundles: {} })
   })
-  it('KB3/4/7/8/10 และ C30/C40 (ทั้งรหัสรุ่นและรุ่น A) เลือกเตา + วาล์ว แม้มีแบบเดียว', () => {
-    expect(resolveCode('KB7', context)).toEqual({ kind: RESOLUTION.CHOICE, groups: [['kb7a'], ['vakb7']], bundles: {} })
-    expect(resolveCode('KB10A', context).groups).toEqual([['kb10'], ['vakb10']])
-    // ยังไม่มีสินค้า KB3A / VAKB3 ในระบบ: ช่องว่าง เลือกไม่ได้
-    expect(resolveCode('KB3', context).groups).toEqual([[], []])
+  it('KB3/4/7/8/10 และ C30/C40 ไม่มี VA = เลือกเตาช่องเดียว แม้มีแบบเดียว', () => {
+    expect(resolveCode('KB7', context)).toEqual({ kind: RESOLUTION.CHOICE, groups: [['kb7a']], bundles: {} })
+    expect(resolveCode('KB10A', context).groups).toEqual([['kb10']])
+    // ยังไม่มีสินค้า KB3A ในระบบ: ช่องว่าง เลือกไม่ได้
+    expect(resolveCode('KB3', context).groups).toEqual([[]])
     // เตา C30 = ชุด C30A (C30-A01 + IC30A)
-    expect(resolveCode('C30A', context)).toEqual({
-      kind: RESOLUTION.CHOICE,
-      groups: [['@C30A'], ['vac30']],
-      bundles: { '@C30A': bundles[0] },
-    })
-    expect(resolveCode('C30', context).groups).toEqual([['@C30A'], ['vac30']])
+    expect(resolveCode('C30A', context)).toEqual({ kind: RESOLUTION.CHOICE, groups: [['@C30A']], bundles: { '@C30A': bundles[0] } })
+  })
+  it('มี VA ต่อท้าย = เตา + วาล์ว / ไส้ + วาล์ว (2 ช่อง)', () => {
+    expect(resolveCode('KB7AVA', context).groups).toEqual([['kb7a'], ['vakb7']])
+    expect(resolveCode('KB10VA', context).groups).toEqual([['kb10'], ['vakb10']])
+    expect(resolveCode('C30AVA', context).groups).toEqual([['@C30A'], ['vac30']])
+    expect(resolveCode('IKB10AVA', context).groups).toEqual([['ikb10'], ['vakb10']])
+    expect(resolveCode('IC30AVA', context).groups).toEqual([['ic30'], ['vac30']])
+    // ไส้ที่ไม่มีวาล์ว จับคู่รหัสตามปกติ
+    expect(resolveCode('IC30A', context).kind).toBe(RESOLUTION.EXACT)
   })
   it('รหัสตรง และเดาจากรหัสที่ขึ้นต้นตรงกัน', () => {
     expect(resolveCode('IC30A', context)).toEqual({ kind: RESOLUTION.EXACT, productId: 'ic30' })
@@ -174,14 +178,15 @@ describe('วางแผนและตรวจการเบิก', () => {
     expect(tooMany.errors[row.key]).toMatch('คงเหลือไม่พอ')
   })
 
-  it('C30A เลือกเตาเป็นชุด (ตัดกะทะ + ไส้) และวาล์ว รวมกับ IC30A แถวอื่นแล้วตรวจคงเหลือ', () => {
+  it('C30AVA เลือกเตาเป็นชุด (ตัดกะทะ + ไส้) และวาล์ว รวมกับ IC30A แถวอื่นแล้วตรวจคงเหลือ', () => {
     const plan = planExpressIssue(invoices.filter((i) => i.invoiceNo === 'NV6912062'), context)
-    const [c30a, ic30a] = plan.rows
+    const [c30aPlain, ic30a] = plan.rows
+    const c30a = { ...c30aPlain, code: 'C30AVA', resolution: resolveCode('C30AVA', context) }
     const picks = {
       [c30a.key]: { choices: [{ productId: '@C30A', split: {} }, { productId: 'vac30', split: {} }] },
       [ic30a.key]: initialPick(ic30a),
     }
-    const result = buildExpressIssue(plan.rows, picks, products, 'staff', '2026-12-16')
+    const result = buildExpressIssue([c30a, ic30a], picks, products, 'staff', '2026-12-16')
     expect(result.errors).toEqual({})
     expect(result.items.map((i) => [i.productId, i.quantity])).toEqual([
       ['pan', 50],
@@ -203,7 +208,13 @@ describe('วางแผนและตรวจการเบิก', () => {
       ['vac30', 50],
     ])
     const low = products.map((p) => (p.id === 'ic30' ? { ...p, onHand: 99 } : p))
-    expect(Object.keys(buildExpressIssue(plan.rows, picks, low, 'staff', '2026-12-16').errors)).toHaveLength(2)
+    expect(Object.keys(buildExpressIssue([c30a, ic30a], picks, low, 'staff', '2026-12-16').errors)).toHaveLength(2)
+    // C30A ไม่มี VA ตัดแค่ชุดเตา
+    const stoveOnly = buildExpressIssue([c30aPlain], { [c30aPlain.key]: { choices: [{ productId: '@C30A', split: {} }] } }, products, 'staff', '2026-12-16')
+    expect(stoveOnly.items.map((i) => [i.productId, i.quantity])).toEqual([
+      ['pan', 50],
+      ['ic30', 50],
+    ])
   })
 
   it('จำรหัสที่ผู้ใช้เลือกหรือยืนยันจากการเดา รวมทั้งรายการที่ไม่ใช่สินค้า', () => {
@@ -227,20 +238,20 @@ describe('วางแผนและตรวจการเบิก', () => {
     const viewer = buildExpressIssue(plan.rows, {}, products, 'sales', '2026-12-16')
     expect(viewer.items).toEqual([])
     expect(Object.keys(viewer.errors)).toHaveLength(plan.rows.length)
-    const past = buildExpressIssue(plan.rows.slice(0, 1), { [plan.rows[0].key]: { choices: [{ productId: 'kb7a', split: {} }, { productId: 'vakb7', split: {} }] } }, products, 'staff', '2026-12-01')
+    const past = buildExpressIssue(plan.rows.slice(0, 1), { [plan.rows[0].key]: { choices: [{ productId: 'kb7a', split: {} }] } }, products, 'staff', '2026-12-01')
     expect(past.errors[plan.rows[0].key]).toMatch('อนาคต')
   })
 
   it('เลือกเบิกวันนี้: ใบกำกับลงวันล่วงหน้าเบิกได้ และใช้วันนี้เป็นวันที่เบิก', () => {
     const plan = planExpressIssue(invoices, context)
     const row = plan.rows[0]
-    const picks = { [row.key]: { choices: [{ productId: 'kb7a', split: {} }, { productId: 'vakb7', split: {} }] } }
+    const picks = { [row.key]: { choices: [{ productId: 'kb7a', split: {} }] } }
     const result = buildExpressIssue([row], picks, products, 'staff', '2026-12-01', DATE_MODE.TODAY)
     expect(result.errors).toEqual({})
-    expect(result.items.map((i) => i.movementDate)).toEqual(['2026-12-01', '2026-12-01'])
+    expect(result.items.map((i) => i.movementDate)).toEqual(['2026-12-01'])
     expect(result.lines.map((l) => l.movement_date)).toEqual(['2026-12-01'])
     const byInvoice = buildExpressIssue([row], picks, products, 'staff', '2026-12-20', DATE_MODE.INVOICE)
-    expect(byInvoice.items.map((i) => i.movementDate)).toEqual([row.date, row.date])
+    expect(byInvoice.items.map((i) => i.movementDate)).toEqual([row.date])
   })
 
   it('หมายเหตุไม่เกิน 200 ตัวอักษร', () => {
