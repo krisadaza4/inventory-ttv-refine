@@ -629,13 +629,13 @@ th.num {
 /* จอใหญ่: จำกัดความกว้างคอลัมน์ชื่อสินค้า (ป้ายที่เก็บตัดขึ้นบรรทัดใหม่แทน) */
 @media (min-width: 761px) {
   .product-table .col-name {
-    width: 260px;
-    max-width: 260px;
+    width: 230px;
+    max-width: 230px;
   }
 
   /* หมวดหมู่ › หมวดย่อย ไม่เกิน 2 บรรทัด */
   .product-table .col-category {
-    min-width: 150px;
+    min-width: 140px;
   }
 }
 
