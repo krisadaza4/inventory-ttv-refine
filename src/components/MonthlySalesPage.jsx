@@ -14,7 +14,8 @@ import {
 } from '../lib/monthlySales.js'
 import { formatQuantity } from '../lib/numberFormat.js'
 import { issueRangeSheet, monthlySalesSheet } from '../lib/spreadsheet.js'
-import { MOVEMENT_TYPE, searchProducts } from '../lib/stockRules.js'
+import { MOVEMENT_TYPE, filterProducts, listCategories, searchProducts } from '../lib/stockRules.js'
+import CategoryMenu from './CategoryMenu.jsx'
 import ExportButton from './ExportButton.jsx'
 import PageHead from './PageHead.jsx'
 import ProductThumb from './ProductThumb.jsx'
@@ -41,12 +42,15 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
   const [attempt, setAttempt] = useState(0)
   const [year, setYear] = useState(null)
   const [query, setQuery] = useState('')
+  // ตัวกรองหมวดหมู่ / หมวดย่อย แบบหน้าสินค้าคงคลัง ('' = ทั้งหมด)
+  const [filter, setFilter] = useState({ category: '', subcategory: '' })
   const [sort, setSort] = useState({ key: 'total', dir: 'desc' })
   // ช่วงวันที่ ('YYYY-MM-DD' ว่างทั้งคู่ = ตารางรายเดือนจากไฟล์ร้าน)
   const [range, setRange] = useState({ from: '', to: '' })
   // ผลโหลดเบิกออกผูกกับช่วงที่ใช้โหลด ช่วงเปลี่ยน = กำลังโหลด
   const [issues, setIssues] = useState({ key: null, movements: [], error: null })
   const byRange = Boolean(range.from || range.to)
+  const shownProducts = filterProducts(searchProducts(allProducts, query), filter)
   const issueKey = JSON.stringify([range.from, range.to, attempt])
 
   useEffect(() => {
@@ -80,7 +84,7 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
   }, [repository, byRange, range.from, range.to, issueKey])
 
   const issueState = issues.key !== issueKey ? 'loading' : issues.error ? 'error' : 'ready'
-  const issueRows = byRange ? buildIssueRows(searchProducts(allProducts, query), issues.movements, range) : []
+  const issueRows = byRange ? buildIssueRows(shownProducts, issues.movements, range) : []
   const issueSortKey = ['sku', 'total', 'count', 'perDay'].includes(sort.key) ? sort.key : 'total'
   const issueVisible = sortIssueRows(issueRows, issueSortKey, sort.dir)
   const issueReady = issueState === 'ready' && loadState === 'ready'
@@ -90,7 +94,7 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
   const years = salesYears(sales)
   const shownYear = years.includes(year) ? year : (years[0] ?? null)
   // ตารางนี้แสดงสินค้าที่ปิดใช้งานด้วย (ยอดขายในอดีตยังมีความหมาย)
-  const rows = shownYear === null ? [] : buildSalesRows(searchProducts(allProducts, query), sales, shownYear)
+  const rows = shownYear === null ? [] : buildSalesRows(shownProducts, sales, shownYear)
   // คีย์ของตารางเบิกออก (จำนวนครั้ง / เฉลี่ยต่อวัน) ไม่มีในตารางรายเดือน ใช้ยอดรวมแทน
   const salesSortKey = ['count', 'perDay'].includes(sort.key) ? 'total' : sort.key
   const visible = sortSalesRows(rows, salesSortKey, sort.dir)
@@ -147,6 +151,13 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
             aria-label="ค้นหาสินค้า"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+          />
+          <CategoryMenu
+            products={allProducts}
+            categories={listCategories(allProducts)}
+            category={filter.category}
+            subcategory={filter.subcategory}
+            onChange={(category, subcategory) => setFilter({ category, subcategory })}
           />
           <div className="date-field">
             <span>ตั้งแต่</span>
