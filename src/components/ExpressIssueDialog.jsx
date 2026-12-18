@@ -10,6 +10,7 @@ import {
   decodeExpressCsv,
   initialPick,
   lineKey,
+  manualRow,
   parseCsv,
   parseInvoiceReport,
   planExpressIssue,
@@ -27,7 +28,7 @@ const TAG = {
 }
 
 // เลือกสินค้าในระบบให้รหัส Express ที่ไม่ตรง: ช่องค้นหา + รายการที่ตรง (ค้นจากรหัส Express ก่อน)
-function ProductPicker({ row, products, value, onChange, disabled }) {
+function ProductPicker({ row, products, value, onChange, disabled, label = row.code, allowSkip = true }) {
   const [query, setQuery] = useState(row.code)
   const found = searchProducts(products, query).slice(0, MAX_OPTIONS)
   const current = products.find((p) => p.id === value)
@@ -37,14 +38,14 @@ function ProductPicker({ row, products, value, onChange, disabled }) {
       <input
         type="search"
         className="express-search"
-        aria-label={`ค้นหาสินค้าสำหรับ ${row.code}`}
+        aria-label={`ค้นหาสินค้าสำหรับ ${label}`}
         placeholder="ค้นหารหัสหรือชื่อ"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         disabled={disabled}
       />
       <select
-        aria-label={`สินค้าในระบบสำหรับ ${row.code}`}
+        aria-label={`สินค้าในระบบสำหรับ ${label}`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
@@ -56,7 +57,7 @@ function ProductPicker({ row, products, value, onChange, disabled }) {
             {p.name !== p.sku ? ` · ${p.name}` : ''} (คงเหลือ {formatQuantity(p.onHand)})
           </option>
         ))}
-        <option value={PICK_SKIP}>ไม่ใช่สินค้าในสต็อก (ไม่ต้องเบิก)</option>
+        {allowSkip && <option value={PICK_SKIP}>ไม่ใช่สินค้าในสต็อก (ไม่ต้องเบิก)</option>}
       </select>
     </div>
   )
@@ -89,7 +90,7 @@ function ChoicePicker({ row, byId, pick, onChange, disabled }) {
       {row.resolution.groups.map((ids, index) => {
         const options = ids.map((id) => choiceOption(id, row.resolution.bundles, byId)).filter(Boolean)
         const choice = choices[index] ?? { productId: '', split: {} }
-        const base = options[0]?.sku.split('-')[0] ?? row.code
+        const base = row.resolution.labels?.[index] ?? options[0]?.sku.split('-')[0] ?? row.code
         return (
           <div key={index} className="express-choice">
             <select
@@ -104,6 +105,7 @@ function ChoicePicker({ row, byId, pick, onChange, disabled }) {
                   {p.sku} · {p.name} (คงเหลือ {formatQuantity(p.onHand)})
                 </option>
               ))}
+              {options.length === 0 && <option disabled>ยังไม่มีสินค้า {base} ในระบบ</option>}
               {options.length > 1 && <option value={PICK_SPLIT}>แบ่งจำนวน ({options.map((p) => p.sku).join(' + ')})</option>}
             </select>
             {choice.productId === PICK_SPLIT && (
@@ -137,6 +139,8 @@ export default function ExpressIssueDialog({ products, role, today, repository, 
   const [plan, setPlan] = useState(null)
   const [picks, setPicks] = useState({})
   const [removed, setRemoved] = useState(() => new Set())
+  const [manualRows, setManualRows] = useState([])
+  const [manualCount, setManualCount] = useState(0)
   const [errors, setErrors] = useState({})
   const [reading, setReading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -146,9 +150,39 @@ export default function ExpressIssueDialog({ products, role, today, repository, 
 
   const active = products.filter((p) => p.active !== false)
   const byId = new Map(active.map((p) => [p.id, p]))
-  const rows = plan ? plan.rows.filter((r) => !removed.has(r.key)) : []
+  const csvRows = plan ? plan.rows.filter((r) => !removed.has(r.key)) : []
+  const rows = [...csvRows, ...manualRows]
+  // ใบกำกับในไฟล์ที่เลือกผูกรายการเพิ่มเองได้ (ไม่รวมใบที่ถูกยกเลิก)
+  const invoiceOptions = plan ? [...new Map(plan.rows.map((r) => [r.invoiceNo, r])).values()] : []
   const busy = reading || saving
   const invoiceCount = new Set(rows.map((r) => r.invoiceNo)).size
+
+  const addManualRow = () => {
+    const last = rows[rows.length - 1] ?? invoiceOptions[0]
+    if (!last) return
+    const row = manualRow(last, manualCount)
+    setManualCount((n) => n + 1)
+    setManualRows((current) => [...current, row])
+    setPicks((current) => ({ ...current, [row.key]: initialPick(row) }))
+  }
+
+  const setManualInvoice = (key, invoiceNo) => {
+    const invoice = invoiceOptions.find((r) => r.invoiceNo === invoiceNo)
+    if (!invoice) return
+    setManualRows((current) =>
+      current.map((r) => (r.key === key ? { ...r, invoiceNo: invoice.invoiceNo, date: invoice.date, customer: invoice.customer } : r)),
+    )
+  }
+
+  const removeRow = (row) => {
+    if (row.manual) setManualRows((current) => current.filter((r) => r.key !== row.key))
+    else setRemoved((current) => new Set(current).add(row.key))
+    setErrors((current) => {
+      if (!current[row.key]) return current
+      const { [row.key]: _removed, ...rest } = current
+      return rest
+    })
+  }
 
   const handleFile = async (file) => {
     if (!file) return
@@ -158,6 +192,7 @@ export default function ExpressIssueDialog({ products, role, today, repository, 
     setPlan(null)
     setPicks({})
     setRemoved(new Set())
+    setManualRows([])
     setFileName(file.name)
     let parsed
     try {
@@ -249,6 +284,19 @@ export default function ExpressIssueDialog({ products, role, today, repository, 
     if (r.kind === RESOLUTION.CHOICE) {
       return <ChoicePicker row={row} byId={byId} pick={pick} onChange={(next) => setPick(row.key, next)} disabled={saving} />
     }
+    if (row.manual) {
+      return (
+        <ProductPicker
+          row={{ ...row, code: '' }}
+          label={`รายการเพิ่มเอง ${row.invoiceNo}`}
+          products={active}
+          value={pick.productId}
+          onChange={(productId) => setPick(row.key, { ...pick, productId })}
+          disabled={saving}
+          allowSkip={false}
+        />
+      )
+    }
     return (
       <>
         {TAG[r.kind] && <span className="express-tag">{TAG[r.kind]}</span>}
@@ -267,7 +315,14 @@ export default function ExpressIssueDialog({ products, role, today, repository, 
     <>
       <ProductDialog open label="เบิกออกจาก CSV (Express)" onRequestClose={requestClose} className="product-dialog bulk-issue-dialog">
         <div className="panel">
-          <div className="panel-head">เบิกออกจาก CSV ใบกำกับสินค้า (Express · ฝ่ายขาย)</div>
+          <div className="panel-head">
+            <span>เบิกออกจาก CSV ใบกำกับสินค้า (Express · ฝ่ายขาย)</span>
+            {invoiceOptions.length > 0 && (
+              <button type="button" className="btn sm" onClick={addManualRow} disabled={busy}>
+                + เพิ่มรายการเบิกเอง
+              </button>
+            )}
+          </div>
           <div className="panel-body bulk-issue-body">
             <div className="issue-top">
               <label className="btn pdf-pick">
@@ -371,18 +426,55 @@ export default function ExpressIssueDialog({ products, role, today, repository, 
                   <tbody>
                     {rows.map((row) => {
                       const err = errors[row.key]
+                      const pick = picks[row.key] ?? initialPick(row)
                       return (
                         <tr key={row.key} className={err ? 'row-error' : undefined}>
                           <td className="cell-main">
-                            <span className="mono">{row.invoiceNo}</span> <span className="dim">{formatThaiDate(row.date)}</span>
+                            {row.manual ? (
+                              <select
+                                className="express-invoice"
+                                aria-label="ใบกำกับของรายการเพิ่มเอง"
+                                value={row.invoiceNo}
+                                onChange={(e) => setManualInvoice(row.key, e.target.value)}
+                                disabled={saving}
+                              >
+                                {invoiceOptions.map((inv) => (
+                                  <option key={inv.invoiceNo} value={inv.invoiceNo}>
+                                    {inv.invoiceNo} · {inv.customer}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span className="mono">{row.invoiceNo}</span>
+                            )}{' '}
+                            <span className="dim">{formatThaiDate(row.date)}</span>
                             <div className="sub">{row.customer}</div>
                           </td>
                           <td data-label="รหัสใน Express">
-                            <span className="mono">{row.code}</span>
-                            <div className="sub">{row.description}</div>
+                            {row.manual ? (
+                              <span className="express-tag">{row.description}</span>
+                            ) : (
+                              <>
+                                <span className="mono">{row.code}</span>
+                                <div className="sub">{row.description}</div>
+                              </>
+                            )}
                           </td>
                           <td className="num nowrap" data-label="จำนวน">
-                            {formatQuantity(row.quantity)} {row.unit}
+                            {row.manual ? (
+                              <input
+                                className="qty-input"
+                                inputMode="decimal"
+                                aria-label={`จำนวนรายการเพิ่มเอง ${row.invoiceNo}`}
+                                value={pick.quantity ?? ''}
+                                onChange={(e) => setPick(row.key, { ...pick, quantity: e.target.value })}
+                                disabled={saving}
+                              />
+                            ) : (
+                              <>
+                                {formatQuantity(row.quantity)} {row.unit}
+                              </>
+                            )}
                           </td>
                           <td className="cell-wide" data-label="สินค้าที่เบิกออก">
                             {renderTarget(row)}
@@ -392,8 +484,8 @@ export default function ExpressIssueDialog({ products, role, today, repository, 
                             <button
                               type="button"
                               className="btn sm"
-                              aria-label={`เอา ${row.invoiceNo} ${row.code} ออกจากรายการ`}
-                              onClick={() => setRemoved((current) => new Set(current).add(row.key))}
+                              aria-label={`เอา ${row.invoiceNo} ${row.code || 'รายการเพิ่มเอง'} ออกจากรายการ`}
+                              onClick={() => removeRow(row)}
                               disabled={saving}
                             >
                               ✕

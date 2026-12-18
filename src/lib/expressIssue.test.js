@@ -9,6 +9,7 @@ import {
   decodeExpressCsv,
   expressNote,
   initialPick,
+  manualRow,
   lineKey,
   parseCsv,
   parseInvoiceReport,
@@ -36,6 +37,7 @@ const products = [
   { id: 'vakb10', sku: 'VAKB10', onHand: 10 },
   { id: 'vac30', sku: 'VAC30', onHand: 100 },
   { id: 'ikb10', sku: 'IKB10A (ไส้)', onHand: 10 },
+  { id: 'vgkb10', sku: 'VGKB10', onHand: 10 },
 ]
 const bundles = [{ sku: 'C30A', items: [{ productId: 'pan', quantity: 1 }, { productId: 'ic30', quantity: 1 }] }]
 const context = { products, bundles, mappings: new Map() }
@@ -79,15 +81,15 @@ describe('อ่านไฟล์ CSV ใบกำกับของ Express', 
 
 describe('จับคู่รหัส Express กับสินค้า', () => {
   it('KB5A02 ต้องเลือก -K หรือ -C ทุกครั้ง', () => {
-    expect(resolveCode('KB5A02', context)).toEqual({ kind: RESOLUTION.CHOICE, groups: [['k', 'c']], bundles: {} })
+    expect(resolveCode('KB5A02', context)).toEqual({ kind: RESOLUTION.CHOICE, groups: [['k', 'c']], bundles: {}, labels: ['KB5A02'] })
   })
   it('KB3/4/7/8/10 และ C30/C40 ไม่มี VA = เลือกเตาช่องเดียว แม้มีแบบเดียว', () => {
-    expect(resolveCode('KB7', context)).toEqual({ kind: RESOLUTION.CHOICE, groups: [['kb7a']], bundles: {} })
+    expect(resolveCode('KB7', context)).toEqual({ kind: RESOLUTION.CHOICE, groups: [['kb7a']], bundles: {}, labels: ['KB7A'] })
     expect(resolveCode('KB10A', context).groups).toEqual([['kb10']])
     // ยังไม่มีสินค้า KB3A ในระบบ: ช่องว่าง เลือกไม่ได้
     expect(resolveCode('KB3', context).groups).toEqual([[]])
     // เตา C30 = ชุด C30A (C30-A01 + IC30A)
-    expect(resolveCode('C30A', context)).toEqual({ kind: RESOLUTION.CHOICE, groups: [['@C30A']], bundles: { '@C30A': bundles[0] } })
+    expect(resolveCode('C30A', context)).toEqual({ kind: RESOLUTION.CHOICE, groups: [['@C30A']], bundles: { '@C30A': bundles[0] }, labels: ['C30A'] })
   })
   it('มี VA ต่อท้าย = เตา + วาล์ว / ไส้ + วาล์ว (2 ช่อง)', () => {
     expect(resolveCode('KB7AVA', context).groups).toEqual([['kb7a'], ['vakb7']])
@@ -95,6 +97,10 @@ describe('จับคู่รหัส Express กับสินค้า', (
     expect(resolveCode('C30AVA', context).groups).toEqual([['@C30A'], ['vac30']])
     expect(resolveCode('IKB10AVA', context).groups).toEqual([['ikb10'], ['vakb10']])
     expect(resolveCode('IC30AVA', context).groups).toEqual([['ic30'], ['vac30']])
+    // VG = วาล์วทอง
+    expect(resolveCode('IKB10AVG', context).groups).toEqual([['ikb10'], ['vgkb10']])
+    expect(resolveCode('KB10AVG', context).groups).toEqual([['kb10'], ['vgkb10']])
+    expect(resolveCode('IKB10AVG', context).labels).toEqual(['IKB10A', 'VGKB10'])
     // ไส้ที่ไม่มีวาล์ว จับคู่รหัสตามปกติ
     expect(resolveCode('IC30A', context).kind).toBe(RESOLUTION.EXACT)
   })
@@ -252,6 +258,28 @@ describe('วางแผนและตรวจการเบิก', () => {
     expect(result.lines.map((l) => l.movement_date)).toEqual(['2026-12-01'])
     const byInvoice = buildExpressIssue([row], picks, products, 'staff', '2026-12-20', DATE_MODE.INVOICE)
     expect(byInvoice.items.map((i) => i.movementDate)).toEqual([row.date])
+  })
+
+  it('เพิ่มรายการเบิกเอง (สินค้าที่ไม่อยู่ใน CSV): ผูกกับใบกำกับ ไม่บันทึกรหัส Express', () => {
+    const plan = planExpressIssue(invoices.filter((i) => i.invoiceNo === 'NV6912061'), context)
+    const [kb7] = plan.rows
+    const extra = manualRow(kb7, 0)
+    const rows = [kb7, extra]
+    const kb7Pick = { choices: [{ productId: 'kb7a', split: {} }] }
+    const noQty = buildExpressIssue(rows, { [kb7.key]: kb7Pick, [extra.key]: { productId: 'vakb7', quantity: '' } }, products, 'staff', '2026-12-16')
+    expect(noQty.errors[extra.key]).toBe('จำนวนต้องเป็นตัวเลขมากกว่า 0')
+    const noProduct = buildExpressIssue(rows, { [kb7.key]: kb7Pick, [extra.key]: { productId: '', quantity: '3' } }, products, 'staff', '2026-12-16')
+    expect(noProduct.errors[extra.key]).toBe('กรุณาเลือกสินค้าในระบบ')
+    const ok = buildExpressIssue(rows, { [kb7.key]: kb7Pick, [extra.key]: { productId: 'vakb7', quantity: '3' } }, products, 'staff', '2026-12-16')
+    expect(ok.errors).toEqual({})
+    expect(ok.items.map((i) => [i.productId, i.quantity, i.note])).toEqual([
+      ['kb7a', 200, 'ขายส่ง NV6912061 ลูกค้า ก'],
+      ['vakb7', 3, 'ขายส่ง NV6912061 ลูกค้า ก (เพิ่มเอง)'],
+    ])
+    expect(ok.lines).toHaveLength(1)
+    expect(ok.mappings).toEqual([])
+    const alone = buildExpressIssue([extra], { [extra.key]: { productId: 'vakb7', quantity: '3' } }, products, 'staff', '2026-12-16')
+    expect(alone.errors[extra.key]).toMatch('ต้องมีรายการจาก CSV')
   })
 
   it('หมายเหตุไม่เกิน 200 ตัวอักษร', () => {

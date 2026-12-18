@@ -22,20 +22,27 @@ const STOVE_MODELS = {
   KB4: { stove: ['KB4'], insert: ['IKB4A'], valve: ['VAKB4'] },
   KB7: { stove: ['KB7A'], insert: ['IKB7A'], valve: ['VAKB7'] },
   KB8: { stove: ['KB8A'], insert: ['IKB8A'], valve: ['VAKB8'] },
-  KB10: { stove: ['KB10A'], insert: ['IKB10A'], valve: ['VAKB10'] },
+  KB10: { stove: ['KB10A'], insert: ['IKB10A'], valve: ['VAKB10'], goldValve: ['VGKB10'] },
   C30: { stove: ['@C30A'], insert: ['IC30A'], valve: ['VAC30'] },
   C40: { stove: ['@C40A'], insert: ['IC40A'], valve: ['VAC40'] },
 }
 // รหัสใน Express (ทั้งรหัสรุ่น KB7 และรุ่น A KB7A):
 // KB7A = เตาอย่างเดียว (1 ช่อง) · KB7AVA = เตา + วาล์ว (2 ช่อง) · IKB7AVA = ไส้ + วาล์ว (2 ช่อง)
+// VG ต่อท้าย = วาล์วทอง (เฉพาะรุ่นที่มี goldValve) เช่น KB10AVG, IKB10AVG
 // ไส้ที่ไม่มีวาล์ว (IKB7A) ไม่อยู่ในรายการนี้ ใช้การจับคู่รหัสตามปกติ
 const stoveChoices = () =>
   Object.fromEntries(
-    Object.entries(STOVE_MODELS).flatMap(([model, { stove, insert, valve }]) =>
+    Object.entries(STOVE_MODELS).flatMap(([model, { stove, insert, valve, goldValve }]) =>
       ['', 'A'].flatMap((suffix) => [
         [`${model}${suffix}`, [stove]],
         [`${model}${suffix}VA`, [stove, valve]],
         [`I${model}${suffix}VA`, [insert, valve]],
+        ...(goldValve
+          ? [
+              [`${model}${suffix}VG`, [stove, goldValve]],
+              [`I${model}${suffix}VG`, [insert, goldValve]],
+            ]
+          : []),
       ]),
     ),
   )
@@ -197,7 +204,9 @@ export function resolveCode(code, { products, bundles = [], mappings = new Map()
         })
         .filter(Boolean),
     )
-    return { kind: RESOLUTION.CHOICE, groups, bundles: bundleOptions }
+    // ชื่อแต่ละช่อง (แสดงในช่องเลือก แม้ยังไม่มีสินค้าในระบบ) เช่น KB10A, VGKB10
+    const labels = choice.map((skus) => skus[0].replace(BUNDLE_OPTION, '').split('-')[0])
+    return { kind: RESOLUTION.CHOICE, groups, bundles: bundleOptions, labels }
   }
   const exact = products.find((p) => normalizeCode(p.sku) === key) ?? products.find((p) => p.legacySku && normalizeCode(p.legacySku) === key)
   if (exact && !(exact.onHand <= 0 && bundles.some((b) => normalizeCode(b.sku) === key))) {
@@ -257,15 +266,33 @@ export function planExpressIssue(invoices, context, issuedKeys = new Set()) {
 // ค่าเริ่มต้นของตัวเลือกแต่ละแถว: { productId, split: { [productId]: ข้อความจำนวน } }
 // รหัสที่ต้องเลือกทุกครั้ง: { choices: [{ productId, split }] } ชิ้นส่วนละ 1 ตัวเลือก
 export function initialPick(row) {
+  if (row.manual) return { productId: '', split: {}, quantity: '' }
   const r = row.resolution
   if (r.kind === RESOLUTION.CHOICE) return { productId: '', split: {}, choices: r.groups.map(() => ({ productId: '', split: {} })) }
   if (r.kind === RESOLUTION.EXACT || r.kind === RESOLUTION.MAPPED || r.kind === RESOLUTION.GUESS) return { productId: r.productId, split: {} }
   return { productId: '', split: {} }
 }
 
+// รายการที่ผู้เบิกเพิ่มเอง (สินค้าที่ไม่อยู่ใน CSV) ผูกกับใบกำกับในไฟล์ ไม่บันทึกเป็นรหัส Express (ไม่จำ ไม่กันซ้ำ)
+export const MANUAL_NOTE = 'เพิ่มเอง'
+export function manualRow(invoice, index) {
+  return {
+    key: `manual|${index}`,
+    manual: true,
+    invoiceNo: invoice.invoiceNo,
+    date: invoice.date,
+    customer: invoice.customer,
+    code: '',
+    description: MANUAL_NOTE,
+    quantity: 0,
+    unit: '',
+    resolution: { kind: RESOLUTION.UNKNOWN, candidates: [] },
+  }
+}
+
 export function expressNote(row, bundle = null) {
   const parts = [EXPRESS_NOTE, row.invoiceNo, row.customer].filter(Boolean).join(' ')
-  const note = bundle ? `${parts} (ชุด ${bundle})` : parts
+  const note = row.manual ? `${parts} (${MANUAL_NOTE})` : bundle ? `${parts} (ชุด ${bundle})` : parts
   return note.length <= ISSUE_NOTE_MAX ? note : `${note.slice(0, ISSUE_NOTE_MAX - 1)}…`
 }
 
@@ -332,7 +359,12 @@ export function buildExpressIssue(rows, picks, products, role, today, dateMode =
       continue
     }
     const movementDate = dateMode === DATE_MODE.TODAY ? today : row.date
-    if (!(row.quantity > 0)) {
+    const quantity = row.manual ? parseAmount(String(pick.quantity ?? '').trim()) : row.quantity
+    if (row.manual && !(quantity > 0)) {
+      fail('จำนวนต้องเป็นตัวเลขมากกว่า 0')
+      continue
+    }
+    if (!(quantity > 0)) {
       fail('จำนวนในใบกำกับไม่ถูกต้อง')
       continue
     }
@@ -345,17 +377,17 @@ export function buildExpressIssue(rows, picks, products, role, today, dateMode =
         fail('ชุดสินค้านี้มีชิ้นส่วนที่ปิดใช้งาน')
         continue
       }
-      parts = r.items.map((item) => ({ productId: item.productId, quantity: row.quantity * item.quantity }))
-    } else if (pick.productId === PICK_SKIP && r.kind !== RESOLUTION.CHOICE) {
+      parts = r.items.map((item) => ({ productId: item.productId, quantity: quantity * item.quantity }))
+    } else if (pick.productId === PICK_SKIP && r.kind !== RESOLUTION.CHOICE && !row.manual) {
       parts = []
     } else if (r.kind === RESOLUTION.CHOICE) {
-      const message = choiceParts(r, pick.choices ?? [], row.quantity, parts)
+      const message = choiceParts(r, pick.choices ?? [], quantity, parts)
       if (message) {
         fail(message)
         continue
       }
     } else if (pick.productId && byId.has(pick.productId)) {
-      parts = [{ productId: pick.productId, quantity: row.quantity }]
+      parts = [{ productId: pick.productId, quantity }]
     } else {
       fail(r.kind === RESOLUTION.CHOICE ? 'กรุณาเลือกแบบสินค้า' : 'กรุณาเลือกสินค้าในระบบ')
       continue
@@ -365,6 +397,7 @@ export function buildExpressIssue(rows, picks, products, role, today, dateMode =
       items.push({ productId: part.productId, quantity: part.quantity, note: expressNote(row, bundle), movementDate, rowKey: row.key })
       totals.set(part.productId, (totals.get(part.productId) ?? 0) + part.quantity)
     }
+    if (row.manual) continue
     lines.push({ invoice_no: row.invoiceNo, express_code: row.code, movement_date: movementDate, customer: row.customer })
     if (r.kind === RESOLUTION.GUESS || r.kind === RESOLUTION.UNKNOWN || (r.kind === RESOLUTION.MAPPED && pick.productId !== r.productId)) {
       mappings.push({ express_code: row.code, product_id: pick.productId === PICK_SKIP ? null : pick.productId })
@@ -381,6 +414,11 @@ export function buildExpressIssue(rows, picks, products, role, today, dateMode =
         }
       }
     }
+  }
+
+  // รายการเพิ่มเองต้องมาพร้อมรายการจาก CSV อย่างน้อย 1 รายการ (ระบบบันทึกใบกำกับเพื่อกันเบิกซ้ำ)
+  if (lines.length === 0 && items.length > 0 && Object.keys(errors).length === 0) {
+    for (const row of rows) if (row.manual) errors[row.key] = 'ต้องมีรายการจาก CSV อย่างน้อย 1 รายการ (ถ้าเบิกแค่รายการเพิ่มเอง ใช้ "เบิกออกหลายรายการ")'
   }
 
   const uniqueMappings = [...new Map(mappings.map((m) => [m.express_code, m])).values()]

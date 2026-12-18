@@ -4289,6 +4289,12 @@ button.shelf-code.golden {
 .express-summary {
   margin: 0;
 }
+.express-invoice {
+  max-width: 220px;
+}
+.express-table td.num .qty-input {
+  width: 90px;
+}
 .express-picker {
   display: grid;
   gap: 6px;
