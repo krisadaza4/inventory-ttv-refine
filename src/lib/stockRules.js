@@ -186,6 +186,22 @@ export function searchProducts(products, query) {
   return products.filter((p) => matchesSearch([p.name, p.sku, p.barcode, p.location], query))
 }
 
+// ช่องเลือกสินค้า: ค้นจากรหัส/บาร์โค้ดก่อน ถ้าไม่มีรหัสไหนตรงเลยจึงค้นจากชื่อและที่เก็บ
+// (กันอะไหล่ที่ชื่อมีรหัสเครื่องหลัก เช่น "...เครื่อง FM205E" ดันรหัส FM-205E ตกไปท้ายรายการ)
+// เรียง: รหัสตรงทั้งหมด > รหัสขึ้นต้นด้วยคำค้น > ที่เหลือ แล้วตามรหัส · คำค้นว่างคืน []
+export function searchProductPicks(products, query) {
+  const key = searchKey(query)
+  if (!key) return []
+  const byCode = products.filter((p) => matchesSearch([p.sku, p.barcode], query))
+  const list = byCode.length > 0 ? byCode : searchProducts(products, query)
+  const rank = (p) => {
+    const sku = searchKey(p.sku)
+    if (sku === key) return 0
+    return sku.startsWith(key) ? 1 : 2
+  }
+  return list.toSorted((a, b) => rank(a) - rank(b) || a.sku.localeCompare(b.sku, 'th'))
+}
+
 // ไม่เลือกหมวดหมู่คืนทั้งหมด
 export function filterByCategory(products, category) {
   if (!category) return products

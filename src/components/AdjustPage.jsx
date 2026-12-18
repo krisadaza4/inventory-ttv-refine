@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { PAGE } from '../lib/menu.js'
 import { formatQuantity } from '../lib/numberFormat.js'
 import { ADJUST_REASONS, adjustQuantity } from '../lib/adjust.js'
-import { MOVEMENT_TYPE, getStockStatus, searchProducts, stockAfter, validateMovement } from '../lib/stockRules.js'
+import { MOVEMENT_TYPE, getStockStatus, searchProductPicks, stockAfter, validateMovement } from '../lib/stockRules.js'
 import PageHead from './PageHead.jsx'
 import ProductThumb from './ProductThumb.jsx'
 import StockBadge from './StockBadge.jsx'
 import ThaiDateInput from './ThaiDateInput.jsx'
+import PickMore from './PickMore.jsx'
 
 const MAX_PICKS = 8
 
@@ -33,9 +34,10 @@ export default function AdjustPage({ products, imageUrls, loadState, role, today
   const [notice, setNotice] = useState(null)
 
   const product = products.find((p) => p.id === productId) ?? null
-  const matches =
-    productQuery.trim() === '' ? [] : searchProducts(products, productQuery).toSorted((a, b) => a.sku.localeCompare(b.sku, 'th'))
-  const picks = matches.slice(0, MAX_PICKS)
+  // กด "แสดงอีก n รายการ" แล้วแสดงครบเฉพาะคำค้นนั้น พิมพ์ต่อแล้วกลับมาแสดง MAX_PICKS
+  const [expandedQuery, setExpandedQuery] = useState(null)
+  const matches = searchProductPicks(products, productQuery)
+  const picks = expandedQuery === productQuery ? matches : matches.slice(0, MAX_PICKS)
   const signed = adjustQuantity(direction, quantity)
   const after = product && signed !== null ? stockAfter(product, MOVEMENT_TYPE.ADJUST, signed) : null
 
@@ -135,9 +137,7 @@ export default function AdjustPage({ products, imageUrls, loadState, role, today
                     </button>
                   </li>
                 ))}
-                {matches.length > MAX_PICKS && (
-                  <li className="dim pick-empty">มีอีก {matches.length - MAX_PICKS} รายการ พิมพ์เพิ่มเพื่อกรอง</li>
-                )}
+                <PickMore hidden={matches.length - picks.length} onShowAll={() => setExpandedQuery(productQuery)} />
               </ul>
             )}
             {product && productQuery.trim() === '' && (

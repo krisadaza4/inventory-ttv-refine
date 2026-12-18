@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { ISSUE_NOTE_MAX, ISSUE_NOTE_OPTIONS, planBulkIssue } from '../lib/bulkIssue.js'
 import { formatQuantity } from '../lib/numberFormat.js'
-import { searchProducts } from '../lib/stockRules.js'
+import { searchProductPicks } from '../lib/stockRules.js'
 import NoteCombo from './NoteCombo.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import ProductDialog from './ProductDialog.jsx'
 import ThaiDateInput from './ThaiDateInput.jsx'
+import PickMore from './PickMore.jsx'
 
 const MAX_PICKS = 8
 
@@ -30,10 +31,9 @@ export default function BulkIssueDialog({ products, role, today, repository, onS
 
   const byId = new Map(products.map((p) => [p.id, p]))
   const picked = new Set(rows.map((r) => r.productId))
-  const matches = searchProducts(products, query)
-    .filter((p) => !picked.has(p.id))
-    .toSorted((a, b) => a.sku.localeCompare(b.sku, 'th'))
-  const shown = matches.slice(0, MAX_PICKS)
+  const [expandedQuery, setExpandedQuery] = useState(null)
+  const matches = searchProductPicks(products, query).filter((p) => !picked.has(p.id))
+  const shown = expandedQuery === query ? matches : matches.slice(0, MAX_PICKS)
 
   const addProduct = (product) => {
     if (product.onHand <= 0) return
@@ -155,7 +155,7 @@ export default function BulkIssueDialog({ products, role, today, repository, onS
                       </button>
                     </li>
                   ))}
-                  {matches.length > MAX_PICKS && <li className="dim pick-empty">มีอีก {matches.length - MAX_PICKS} รายการ พิมพ์เพิ่มเพื่อกรอง</li>}
+                  <PickMore hidden={matches.length - shown.length} onShowAll={() => setExpandedQuery(query)} />
                 </ul>
               )}
             </div>

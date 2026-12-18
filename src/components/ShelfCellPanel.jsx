@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatQuantity } from '../lib/numberFormat.js'
 import { CELL_COLOR_ROWS, NO_COLOR, formatCellCode, parseCellCode, parsePlacementQty } from '../lib/shelf.js'
-import { searchProducts } from '../lib/stockRules.js'
+import { searchProductPicks } from '../lib/stockRules.js'
 import ProductThumb from './ProductThumb.jsx'
+import PickMore from './PickMore.jsx'
 
 const MAX_PICKS = 8
 
@@ -95,8 +96,9 @@ function AddProduct({ products, existingIds, busy, onAdd }) {
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState(null)
   const [qty, setQty] = useState('')
-  const matches = query.trim() === '' ? [] : searchProducts(products, query).filter((p) => !existingIds.has(p.id))
-  const picks = matches.slice(0, MAX_PICKS)
+  const [expandedQuery, setExpandedQuery] = useState(null)
+  const matches = searchProductPicks(products, query).filter((p) => !existingIds.has(p.id))
+  const picks = expandedQuery === query ? matches : matches.slice(0, MAX_PICKS)
   const parsed = parsePlacementQty(qty)
 
   const submit = (e) => {
@@ -149,7 +151,7 @@ function AddProduct({ products, existingIds, busy, onAdd }) {
                 </button>
               </li>
             ))}
-            {matches.length > MAX_PICKS && <li className="dim pick-empty">มีอีก {matches.length - MAX_PICKS} รายการ พิมพ์เพิ่มเพื่อกรอง</li>}
+            <PickMore hidden={matches.length - picks.length} onShowAll={() => setExpandedQuery(query)} />
           </ul>
         )}
       </div>

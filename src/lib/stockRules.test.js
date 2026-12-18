@@ -19,6 +19,7 @@ import {
   sortProducts,
   totalQty,
   searchProducts,
+  searchProductPicks,
   signedQuantity,
   sortByStockStatus,
   validateMovement,
@@ -513,5 +514,29 @@ describe('รายการโอนเก่า (คลังย่อยเ�
     expect(allowedMovementTypes(ROLE.ADMIN)).not.toContain('transfer_in')
     const errors = validateMovement({ type: 'transfer_in', quantity: '1', movementDate: '2026-11-04', note: '' }, 10, ROLE.ADMIN, '2026-11-04')
     expect(errors.type).toBe('ประเภทรายการไม่ถูกต้อง')
+  })
+})
+
+describe('searchProductPicks', () => {
+  const items = [
+    { id: '1', sku: 'FM205-A05', name: 'สายพานเครื่องผสมอาหาร FM205E', barcode: '' },
+    { id: '2', sku: 'FM205-A06', name: 'เฟือง FM205E', barcode: '' },
+    { id: '3', sku: 'FM-205E', name: 'เครื่องผสมอาหาร', barcode: '' },
+    { id: '4', sku: 'XFM-205E', name: 'รุ่นพิเศษ', barcode: '' },
+    { id: '5', sku: 'AB-1', name: 'ถาด', barcode: '885000' },
+  ]
+  it('มีรหัสตรง = แสดงเฉพาะรหัส เรียงรหัสตรงทั้งหมดขึ้นก่อน', () => {
+    expect(searchProductPicks(items, 'FM-205E').map((p) => p.id)).toEqual(['3', '4'])
+    expect(searchProductPicks(items, 'fm205e').map((p) => p.id)).toEqual(['3', '4'])
+  })
+  it('รหัสขึ้นต้นด้วยคำค้นมาก่อนรหัสที่มีคำค้นอยู่กลาง', () => {
+    expect(searchProductPicks(items, 'FM205').map((p) => p.id)).toEqual(['1', '2', '3', '4'])
+  })
+  it('ไม่มีรหัสตรง = ค้นจากชื่อ', () => {
+    expect(searchProductPicks(items, 'เฟือง').map((p) => p.id)).toEqual(['2'])
+  })
+  it('ค้นบาร์โค้ดได้ และคำค้นว่างคืน []', () => {
+    expect(searchProductPicks(items, '885000').map((p) => p.id)).toEqual(['5'])
+    expect(searchProductPicks(items, '  ')).toEqual([])
   })
 })

@@ -10,7 +10,7 @@ import {
   REPAIR_TYPES,
   allowedMovementTypes,
   getStockStatus,
-  searchProducts,
+  searchProductPicks,
   stockAfter,
   validateMovement,
 } from '../lib/stockRules.js'
@@ -22,6 +22,7 @@ import PdfIssueDialog from './PdfIssueDialog.jsx'
 import ProductThumb from './ProductThumb.jsx'
 import StockBadge from './StockBadge.jsx'
 import ThaiDateInput from './ThaiDateInput.jsx'
+import PickMore from './PickMore.jsx'
 
 const TYPE_LABEL = MOVEMENT_LABEL
 const MAX_PICKS = 8
@@ -77,8 +78,9 @@ export default function MovementPage({
   const product = products.find((p) => p.id === productId) ?? null
   // สินค้าที่เลือกอยู่แสดงเสมอ แม้ไม่ตรงคำค้น
   // ค้นหาแล้วกดเลือกจากรายการที่ขึ้นใต้ช่อง (แบบเดียวกับเบิกออกหลายรายการ) แสดงไม่เกิน MAX_PICKS รายการ
-  const matches = productQuery.trim() === '' ? [] : searchProducts(products, productQuery).toSorted((a, b) => a.sku.localeCompare(b.sku, 'th'))
-  const picks = matches.slice(0, MAX_PICKS)
+  const [expandedQuery, setExpandedQuery] = useState(null)
+  const matches = searchProductPicks(products, productQuery)
+  const picks = expandedQuery === productQuery ? matches : matches.slice(0, MAX_PICKS)
   const pickProduct = (picked) => {
     setProductId(picked.id)
     setProductQuery('')
@@ -283,7 +285,7 @@ export default function MovementPage({
                     </button>
                   </li>
                 ))}
-                {matches.length > MAX_PICKS && <li className="dim pick-empty">มีอีก {matches.length - MAX_PICKS} รายการ พิมพ์เพิ่มเพื่อกรอง</li>}
+                <PickMore hidden={matches.length - picks.length} onShowAll={() => setExpandedQuery(productQuery)} />
               </ul>
             )}
             {product && productQuery.trim() === '' && (

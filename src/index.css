@@ -2753,6 +2753,12 @@ tbody tr.flash {
   padding: 8px 10px;
 }
 
+.pick-item.pick-more {
+  justify-content: center;
+  color: var(--primary);
+  font-weight: 600;
+}
+
 .note-input {
   display: block;
   width: 100%;
