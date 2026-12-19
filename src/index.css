@@ -2820,6 +2820,11 @@ th.col-stock .sort-head {
   font-weight: 700;
 }
 
+/* ตัวเลขคงเหลือ + หน่วย (มือถือ) อยู่บรรทัดเดียวเสมอ */
+td.col-stock {
+  white-space: nowrap;
+}
+
 td.col-stock b {
   font-size: 1.2em;
 }
