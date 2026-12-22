@@ -4,8 +4,10 @@ import { normalizeRange, rangeFileSuffix } from '../lib/dateRange.js'
 import { PAGE } from '../lib/menu.js'
 import {
   MONTH_LABELS,
+  SYSTEM_SALES_FROM,
   buildIssueRows,
   buildSalesRows,
+  mergeIssueSales,
   rangeDays,
   salesYears,
   sortIssueRows,
@@ -32,7 +34,7 @@ function rangeText({ from, to }) {
   return `ถึง ${formatThaiDate(to)}`
 }
 
-// หน้ายอดขายรายเดือน: ตาราง สินค้า × 12 เดือน ค่าจากไฟล์สต็อกของร้าน (นำเข้าในหน้าจัดการสินค้า)
+// หน้ายอดขายรายเดือน: ตาราง สินค้า × 12 เดือน ถึง พ.ย. 2569 จากไฟล์สต็อกของร้าน ตั้งแต่ ธ.ค. 2569 จากยอดเบิกออกในระบบ
 // เลือกช่วงวันที่ = เปลี่ยนเป็นยอดเบิกออกที่บันทึกในระบบช่วงนั้น (ไฟล์ร้านมีแค่ยอดรายเดือน กรองรายวันไม่ได้)
 export default function MonthlySalesPage({ allProducts, imageUrls, loadState, repository }) {
   const [sales, setSales] = useState([])
@@ -55,13 +57,17 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
 
   useEffect(() => {
     let active = true
-    repository.listMonthlySales().then(({ sales: loaded, error }) => {
+    Promise.all([
+      repository.listMonthlySales(),
+      repository.listAllMovements({ type: MOVEMENT_TYPE.OUT, dateFrom: SYSTEM_SALES_FROM }),
+    ]).then(([sheet, issued]) => {
       if (!active) return
+      const error = sheet.error || issued.error
       if (error) {
         setSalesError(error)
         setSalesState('error')
       } else {
-        setSales(loaded)
+        setSales(mergeIssueSales(sheet.sales, issued.movements))
         setSalesState('ready')
       }
     })
@@ -334,7 +340,8 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
               </tbody>
             </table>
             <div className="table-foot">
-              {visible.length} รายการ · ปี {toBuddhistYear(shownYear)} · เฉลี่ย/เดือน = รวม ÷ 12 ตามไฟล์ของร้าน
+              {visible.length} รายการ · ปี {toBuddhistYear(shownYear)} · ตั้งแต่ ธ.ค. 2569 ใช้ยอดเบิกออกในระบบ (ก่อนหน้านั้นจากไฟล์ของร้าน) ·
+              เฉลี่ย/เดือน = รวม ÷ 12
             </div>
           </div>
         )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MONTH_LABELS, buildSalesRows, salesYears, sortSalesRows, toBuddhistYear, toGregorianYear } from './monthlySales.js'
+import { MONTH_LABELS, buildSalesRows, mergeIssueSales, salesYears, sortSalesRows, toBuddhistYear, toGregorianYear } from './monthlySales.js'
 
 const products = [
   { id: 'a', sku: 'GL-101I' },
@@ -27,6 +27,34 @@ describe('ปี', () => {
 
   it('มี 12 เดือน', () => {
     expect(MONTH_LABELS).toHaveLength(12)
+  })
+})
+
+describe('mergeIssueSales', () => {
+  const out = (productId, movementDate, quantity) => ({ productId, movementDate, quantity })
+
+  it('ก่อน ธ.ค. 2569 ใช้ยอดไฟล์ ตั้งแต่ ธ.ค. รวมจากการเบิกออก ไม่บวกซ้ำกับยอดในไฟล์', () => {
+    const merged = mergeIssueSales(
+      [
+        { productId: 'a', year: 2026, month: 11, quantity: 50 },
+        { productId: 'a', year: 2026, month: 12, quantity: 99 },
+        { productId: 'b', year: 2026, month: 12, quantity: 0 },
+      ],
+      [
+        out('a', '2026-11-30', 7),
+        out('a', '2026-12-01', 3),
+        out('a', '2026-12-31', 2.5),
+        out('c', '2026-12-05', 4),
+        out('a', '2027-01-01', 8),
+      ],
+    )
+    expect(merged).toEqual([
+      { productId: 'a', year: 2026, month: 11, quantity: 50 },
+      { productId: 'a', year: 2026, month: 12, quantity: 5.5 },
+      { productId: 'b', year: 2026, month: 12, quantity: 0 },
+      { productId: 'c', year: 2026, month: 12, quantity: 4 },
+      { productId: 'a', year: 2027, month: 1, quantity: 8 },
+    ])
   })
 })
 

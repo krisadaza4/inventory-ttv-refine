@@ -1,4 +1,4 @@
-// ยอดขายรายเดือน (ค่าจากไฟล์สต็อก) จัดเป็นตาราง สินค้า × 12 เดือน
+// ยอดขายรายเดือน (ไฟล์สต็อก + ยอดเบิกออกในระบบ) จัดเป็นตาราง สินค้า × 12 เดือน
 // year ในข้อมูลเป็น ค.ศ. หน้าจอแสดง พ.ศ.
 
 export const MONTH_LABELS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
@@ -8,6 +8,35 @@ export const toBuddhistYear = (year) => year + 543
 export const toGregorianYear = (year) => (year > 2400 ? year - 543 : year)
 
 const round2 = (n) => Math.round(n * 100) / 100
+
+// ตั้งแต่เดือนนี้ใช้ยอดเบิกออกที่บันทึกในระบบ ก่อนหน้านี้ใช้ยอดจากไฟล์ของร้าน
+// (ระบบเริ่มบันทึกการเบิกจริง 1 ธ.ค. 2569)
+export const SYSTEM_SALES_FROM = '2026-12-01'
+
+// รวมยอดไฟล์ร้านกับยอดเบิกออกในระบบ (นับเบิกออกทุกรายการ รวมงานซ่อม)
+// เดือนตั้งแต่ SYSTEM_SALES_FROM: ยอดในไฟล์ไม่ใช้ (เป็น 0 แล้วบวกจากการเบิก) กันนับซ้ำเมื่อนำเข้าไฟล์ใหม่
+export function mergeIssueSales(sales, movements) {
+  const startMonth = SYSTEM_SALES_FROM.slice(0, 7)
+  const merged = new Map()
+  const keyOf = (productId, ym) => `${productId}|${ym}`
+  for (const s of sales) {
+    const ym = `${s.year}-${String(s.month).padStart(2, '0')}`
+    merged.set(keyOf(s.productId, ym), ym < startMonth ? s : { ...s, quantity: 0 })
+  }
+  for (const m of movements) {
+    const ym = m.movementDate.slice(0, 7)
+    if (ym < startMonth) continue
+    const key = keyOf(m.productId, ym)
+    const current = merged.get(key) ?? {
+      productId: m.productId,
+      year: Number(ym.slice(0, 4)),
+      month: Number(ym.slice(5)),
+      quantity: 0,
+    }
+    merged.set(key, { ...current, quantity: round2(current.quantity + m.quantity) })
+  }
+  return [...merged.values()]
+}
 
 // ปีที่มีข้อมูล ล่าสุดก่อน
 export function salesYears(sales) {

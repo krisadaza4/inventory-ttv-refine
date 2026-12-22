@@ -604,6 +604,8 @@ export function createRepository(client) {
           return query
             .order('movement_date', { ascending: false })
             .order('created_at', { ascending: false })
+            // รายการที่บันทึกพร้อมกันเวลาเท่ากัน ต้องมี id ตัดสิน ไม่งั้นแบ่งหน้าแล้วซ้ำ/ตกหล่น
+            .order('id', { ascending: true })
             .range(from, from + EXPORT_PAGE_SIZE - 1)
         })
         if (error) return { movements: [], error }
