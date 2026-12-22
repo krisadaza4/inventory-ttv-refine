@@ -4229,6 +4229,16 @@ button.shelf-code.golden {
   font-size: 13px;
 }
 
+/* ตารางยอดขาย: คอลัมน์สต็อกปัจจุบัน (คงเหลือ / รอซ่อม / ยอดรวม) มีเส้นคั่นก่อนตัวเลขยอดขาย
+   หัวคงเหลือค้างด้านบน จึงต้องทึบ (สีไฮไลท์ทับบนพื้นหัวตาราง) */
+.sales-table thead th.col-stock {
+  background: linear-gradient(var(--accent-bg), var(--accent-bg)), var(--surface-2);
+}
+
+.sales-table .stock-end {
+  border-right: 1px solid var(--border);
+}
+
 /* ยอดเบิกออกตามช่วงวันที่: รหัสกว้างพอให้อ่านง่าย ที่เหลือแบ่งให้ 3 คอลัมน์ตัวเลขเท่า ๆ กัน */
 .sales-table.issue-range {
   --sku-w: 220px;
@@ -4263,6 +4273,11 @@ button.shelf-code.golden {
   .sales-table.issue-range td.num {
     font-size: 14px;
   }
+}
+
+.sales-table.issue-range .num.col-stock,
+.sales-table.issue-range .num.stock-now {
+  min-width: 92px;
 }
 
 /* เบิกออกจาก CSV (Express) */

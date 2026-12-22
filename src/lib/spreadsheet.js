@@ -1,6 +1,6 @@
 import { bangkokParts, formatThaiDate, formatThaiDateTime } from './dateFormat.js'
 import { MONTH_LABELS, toBuddhistYear } from './monthlySales.js'
-import { MOVEMENT_LABEL, STOCK_STATUS, getStockStatus, signedQuantity } from './stockRules.js'
+import { MOVEMENT_LABEL, STOCK_STATUS, getStockStatus, signedQuantity, totalQty } from './stockRules.js'
 
 // ตารางสำหรับ write-excel-file: แถว = array ของ cell { value, type, ... }
 // รหัส/บาร์โค้ดเป็นข้อความเสมอ ไม่ให้ Excel ตัดเลข 0 ข้างหน้าหรือแปลงเป็นเลขยกกำลัง
@@ -94,13 +94,18 @@ export function issueSummarySheet({ rows, total }, { byRecorder = false } = {}) 
   return sheet
 }
 
+// สต็อกปัจจุบันในไฟล์ยอดขาย (คอลัมน์เดียวกับหน้าจอ)
+const STOCK_HEADS = ['คงเหลือ', 'รอซ่อม', 'ยอดรวม']
+const stockCells = (p) => [number(p.onHand), number(p.repairQty), number(totalQty(p))]
+
 // ยอดขายรายเดือน: rows จาก buildSalesRows (เดือนที่ไม่มีข้อมูลเป็นช่องว่าง)
 export function monthlySalesSheet(rows) {
   return [
-    header(['รหัสสินค้า', 'ชื่อสินค้า', ...MONTH_LABELS, 'รวม', 'เฉลี่ย/เดือน']),
+    header(['รหัสสินค้า', 'ชื่อสินค้า', ...STOCK_HEADS, ...MONTH_LABELS, 'รวม', 'เฉลี่ย/เดือน']),
     ...rows.map((r) => [
       text(r.product.sku),
       text(r.product.name),
+      ...stockCells(r.product),
       ...r.months.map((q) => (q === null ? text('') : number(q))),
       number(r.total),
       number(r.average),
@@ -141,10 +146,11 @@ export function costCategorySheet(groups) {
 // ยอดเบิกออกตามช่วงวันที่ (หน้ายอดขายรายเดือน เมื่อเลือกวันที่)
 export function issueRangeSheet(rows) {
   return [
-    header(['รหัสสินค้า', 'ชื่อสินค้า', 'เบิกออก', 'จำนวนครั้ง', 'เฉลี่ย/วัน']),
+    header(['รหัสสินค้า', 'ชื่อสินค้า', ...STOCK_HEADS, 'เบิกออก', 'จำนวนครั้ง', 'เฉลี่ย/วัน']),
     ...rows.map((r) => [
       text(r.product.sku),
       text(r.product.name),
+      ...stockCells(r.product),
       number(r.total),
       number(r.count),
       r.perDay === null ? text('') : number(r.perDay),

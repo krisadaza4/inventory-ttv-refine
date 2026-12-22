@@ -58,6 +58,19 @@ describe('mergeIssueSales', () => {
   })
 })
 
+describe('sortSalesRows คอลัมน์สต็อก', () => {
+  const row = (sku, onHand, repairQty, total) => ({ product: { sku, onHand, repairQty }, months: [], total, average: 0 })
+  const rows = [row('A', 5, 10, 1), row('B', 9, 0, 3), row('C', 0, 2, 2)]
+  const skus = (key) => sortSalesRows(rows, key, 'desc').map((r) => r.product.sku)
+
+  it('คงเหลือ / รอซ่อม / ยอดรวมสต็อก แยกจากยอดขายรวม', () => {
+    expect(skus('onHand')).toEqual(['B', 'A', 'C'])
+    expect(skus('repairQty')).toEqual(['A', 'C', 'B'])
+    expect(skus('stockTotal')).toEqual(['A', 'B', 'C'])
+    expect(skus('total')).toEqual(['B', 'C', 'A'])
+  })
+})
+
 describe('buildSalesRows', () => {
   it('จัดเป็น 12 เดือน เดือนที่ไม่มีข้อมูลเป็น null รวมและเฉลี่ย ÷ 12', () => {
     const rows = buildSalesRows(products, sales, 2026)

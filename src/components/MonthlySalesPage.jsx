@@ -4,6 +4,7 @@ import { normalizeRange, rangeFileSuffix } from '../lib/dateRange.js'
 import { PAGE } from '../lib/menu.js'
 import {
   MONTH_LABELS,
+  STOCK_SORT_KEYS,
   SYSTEM_SALES_FROM,
   buildIssueRows,
   buildSalesRows,
@@ -16,7 +17,7 @@ import {
 } from '../lib/monthlySales.js'
 import { formatQuantity } from '../lib/numberFormat.js'
 import { issueRangeSheet, monthlySalesSheet } from '../lib/spreadsheet.js'
-import { MOVEMENT_TYPE, filterProducts, listCategories, searchProducts } from '../lib/stockRules.js'
+import { MOVEMENT_TYPE, filterProducts, getStockStatus, listCategories, searchProducts, totalQty } from '../lib/stockRules.js'
 import CategoryMenu from './CategoryMenu.jsx'
 import ExportButton from './ExportButton.jsx'
 import PageHead from './PageHead.jsx'
@@ -27,6 +28,35 @@ import ThaiDateInput from './ThaiDateInput.jsx'
 
 // คลิกหัวคอลัมน์เพื่อเรียง: ตัวเลขเริ่มจากมาก → น้อย รหัสเริ่มจาก ก → ฮ
 const firstDir = (key) => (key === 'sku' ? 'asc' : 'desc')
+
+// สต็อกปัจจุบัน (คงเหลือ / รอซ่อม / ยอดรวม) ต่อจากรหัส แบบหน้าสินค้าคงคลัง ใช้ทั้งสองตารางของหน้านี้
+function StockHeads({ sort, onSort }) {
+  return (
+    <>
+      <SortHead sortKey="onHand" sort={sort} onSort={onSort} className="num col-stock" title="ของดีพร้อมขายตอนนี้ (ไม่รวมรอซ่อม)">
+        คงเหลือ
+      </SortHead>
+      <SortHead sortKey="repairQty" sort={sort} onSort={onSort} className="num stock-now">
+        รอซ่อม
+      </SortHead>
+      <SortHead sortKey="stockTotal" sort={sort} onSort={onSort} className="num stock-now stock-end" title="คงเหลือ (พร้อมใช้) + รอซ่อม">
+        ยอดรวม
+      </SortHead>
+    </>
+  )
+}
+
+function StockCells({ product }) {
+  return (
+    <>
+      <td className={`num col-stock stock-${getStockStatus(product.onHand, product.reorderPoint)}`}>
+        <b>{formatQuantity(product.onHand)}</b>
+      </td>
+      <td className="num stock-now">{product.repairQty > 0 ? formatQuantity(product.repairQty) : '–'}</td>
+      <td className="num stock-now stock-end">{formatQuantity(totalQty(product))}</td>
+    </>
+  )
+}
 
 function rangeText({ from, to }) {
   if (from && to) return from === to ? formatThaiDate(from) : `${formatThaiDate(from)} – ${formatThaiDate(to)}`
@@ -91,7 +121,7 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
 
   const issueState = issues.key !== issueKey ? 'loading' : issues.error ? 'error' : 'ready'
   const issueRows = byRange ? buildIssueRows(shownProducts, issues.movements, range) : []
-  const issueSortKey = ['sku', 'total', 'count', 'perDay'].includes(sort.key) ? sort.key : 'total'
+  const issueSortKey = ['sku', 'total', 'count', 'perDay', ...STOCK_SORT_KEYS].includes(sort.key) ? sort.key : 'total'
   const issueVisible = sortIssueRows(issueRows, issueSortKey, sort.dir)
   const issueReady = issueState === 'ready' && loadState === 'ready'
   const days = rangeDays(range)
@@ -234,6 +264,7 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
                       <SortHead sortKey="sku" sort={sort} onSort={sortBy}>
                         รหัส
                       </SortHead>
+                      <StockHeads sort={sort} onSort={sortBy} />
                       <SortHead sortKey="total" sort={{ ...sort, key: issueSortKey }} onSort={sortBy} className="num">
                         เบิกออก
                       </SortHead>
@@ -259,6 +290,7 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
                           </span>
                           {r.product.name !== r.product.sku && <div className="sub">{r.product.name}</div>}
                         </td>
+                        <StockCells product={r.product} />
                         <td className="num">
                           <b>{formatQuantity(r.total)}</b> <span className="dim">{r.product.unit}</span>
                         </td>
@@ -300,6 +332,7 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
                 <tr>
                   <th className="thumb-col">รูป</th>
                   <SortHead sortKey="sku" sort={sort} onSort={sortBy}>รหัส</SortHead>
+                  <StockHeads sort={sort} onSort={sortBy} />
                   {MONTH_LABELS.map((label, i) => (
                     <SortHead key={label} sortKey={`m${i + 1}`} sort={sort} onSort={sortBy} className="num">
                       {label}
@@ -326,6 +359,7 @@ export default function MonthlySalesPage({ allProducts, imageUrls, loadState, re
                       </span>
                       {r.product.name !== r.product.sku && <div className="sub">{r.product.name}</div>}
                     </td>
+                    <StockCells product={r.product} />
                     {r.months.map((q, i) => (
                       <td key={i} className="num">
                         {q === null ? <span className="dim">–</span> : formatQuantity(q)}

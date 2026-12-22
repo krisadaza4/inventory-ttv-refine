@@ -141,16 +141,18 @@ describe('exportFileName', () => {
 })
 
 describe('monthlySalesSheet', () => {
-  it('หัวคอลัมน์ 12 เดือน + รวม + เฉลี่ย เดือนว่างเป็นช่องว่าง', async () => {
+  it('หัวคอลัมน์สต็อก + 12 เดือน + รวม + เฉลี่ย เดือนว่างเป็นช่องว่าง', async () => {
     const { monthlySalesSheet } = await import('./spreadsheet.js')
     const months = Array(12).fill(null)
     months[0] = 205
-    const [head, row] = monthlySalesSheet([{ product: { sku: 'A', name: 'เอ' }, months, total: 205, average: 17.08 }])
-    expect(head).toHaveLength(16)
-    expect(head[2].value).toBe('ม.ค.')
-    expect(row[2]).toMatchObject({ value: 205, type: Number })
-    expect(row[3]).toMatchObject({ value: '', type: String })
-    expect(row[15]).toMatchObject({ value: 17.08, type: Number })
+    const [head, row] = monthlySalesSheet([{ product: { sku: 'A', name: 'เอ', onHand: 12, repairQty: 3 }, months, total: 205, average: 17.08 }])
+    expect(head).toHaveLength(19)
+    expect(head.slice(2, 5).map((c) => c.value)).toEqual(['คงเหลือ', 'รอซ่อม', 'ยอดรวม'])
+    expect(row.slice(2, 5).map((c) => c.value)).toEqual([12, 3, 15])
+    expect(head[5].value).toBe('ม.ค.')
+    expect(row[5]).toMatchObject({ value: 205, type: Number })
+    expect(row[6]).toMatchObject({ value: '', type: String })
+    expect(row[18]).toMatchObject({ value: 17.08, type: Number })
   })
 })
 

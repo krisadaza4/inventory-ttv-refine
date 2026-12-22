@@ -1,6 +1,8 @@
 // ยอดขายรายเดือน (ไฟล์สต็อก + ยอดเบิกออกในระบบ) จัดเป็นตาราง สินค้า × 12 เดือน
 // year ในข้อมูลเป็น ค.ศ. หน้าจอแสดง พ.ศ.
 
+import { totalQty } from './stockRules.js'
+
 export const MONTH_LABELS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 
 export const toBuddhistYear = (year) => year + 543
@@ -63,10 +65,15 @@ export function buildSalesRows(products, sales, year) {
   return rows
 }
 
-// key: 'sku' | 'total' | 'average' | 'm1'..'m12', dir: 'asc' | 'desc'
+// คอลัมน์สต็อกปัจจุบันในตารางยอดขาย ('stockTotal' = คงเหลือ + รอซ่อม แยกจาก 'total' ที่เป็นยอดขายรวม)
+export const STOCK_SORT_KEYS = ['onHand', 'repairQty', 'stockTotal']
+const stockValue = (product, key) => (key === 'stockTotal' ? totalQty(product) : Number(product[key] ?? 0))
+
+// key: 'sku' | 'total' | 'average' | 'm1'..'m12' | STOCK_SORT_KEYS, dir: 'asc' | 'desc'
 export function sortSalesRows(rows, key, dir) {
   const value = (row) => {
     if (key === 'sku') return row.product.sku
+    if (STOCK_SORT_KEYS.includes(key)) return stockValue(row.product, key)
     if (key === 'total' || key === 'average') return row[key]
     return row.months[Number(key.slice(1)) - 1] ?? -1
   }
@@ -108,11 +115,12 @@ export function buildIssueRows(products, movements, range) {
   return rows
 }
 
-// key: 'sku' | 'total' | 'count' | 'perDay'
+// key: 'sku' | 'total' | 'count' | 'perDay' | STOCK_SORT_KEYS
 export function sortIssueRows(rows, key, dir) {
   const sign = dir === 'desc' ? -1 : 1
+  const value = (row) => (STOCK_SORT_KEYS.includes(key) ? stockValue(row.product, key) : (row[key] ?? 0))
   return rows.toSorted((a, b) => {
-    const cmp = key === 'sku' ? a.product.sku.localeCompare(b.product.sku, 'th') : (a[key] ?? 0) - (b[key] ?? 0)
+    const cmp = key === 'sku' ? a.product.sku.localeCompare(b.product.sku, 'th') : value(a) - value(b)
     return cmp * sign || a.product.sku.localeCompare(b.product.sku, 'th')
   })
 }

@@ -38,6 +38,6 @@ describe('ยอดเบิกออกตามช่วงวันที่'
     expect(sortIssueRows(rows, 'sku', 'asc').map((r) => r.product.sku)).toEqual(['A', 'B'])
     const sheet = issueRangeSheet(rows)
     expect(sheet).toHaveLength(3)
-    expect(sheet[0].map((c) => c.value)).toEqual(['รหัสสินค้า', 'ชื่อสินค้า', 'เบิกออก', 'จำนวนครั้ง', 'เฉลี่ย/วัน'])
+    expect(sheet[0].map((c) => c.value)).toEqual(['รหัสสินค้า', 'ชื่อสินค้า', 'คงเหลือ', 'รอซ่อม', 'ยอดรวม', 'เบิกออก', 'จำนวนครั้ง', 'เฉลี่ย/วัน'])
   })
 })
