@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ISSUE_LABEL, parseCostFile, planCostImport } from '../lib/costLotImport.js'
+import { ISSUE_LABEL, groupIssues, parseCostFile, planCostImport, rowRanges } from '../lib/costLotImport.js'
 import { formatUnitCost } from '../lib/costs.js'
 import { formatThaiDate } from '../lib/dateFormat.js'
 import { formatQuantity } from '../lib/numberFormat.js'
@@ -82,11 +82,15 @@ export default function CostImportDialog({ products, lots, repository, onImporte
 
               {plan.issues.length > 0 && (
                 <details open>
-                  <summary>แถวที่ไม่นำเข้า ({plan.issues.length})</summary>
+                  <summary>แถวที่ไม่นำเข้า ({formatQuantity(plan.issues.length)})</summary>
                   <ul className="sub">
-                    {plan.issues.map((x) => (
-                      <li key={x.row}>
-                        แถว {x.row} <span className="mono">{x.sku || x.ex}</span> {x.name}: {ISSUE_LABEL[x.issue]}
+                    {groupIssues(plan.issues).map((g) => (
+                      <li key={g.key}>
+                        <span className="mono">{g.code}</span> {g.name}: {ISSUE_LABEL[g.issue]}{' '}
+                        <span className="dim">
+                          (แถว {rowRanges(g.rows)}
+                          {g.rows.length > 1 && ` รวม ${formatQuantity(g.rows.length)} แถว`})
+                        </span>
                       </li>
                     ))}
                   </ul>

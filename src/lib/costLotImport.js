@@ -1,5 +1,5 @@
 // นำเข้าต้นทุนต่อล็อตจากไฟล์รายงานรับสินค้าของฝ่ายบัญชี (Product-Cost-….xlsx)
-// อ่านเฉพาะ รหัส วันที่ เลขที่เอกสาร เลขล็อต จำนวน และราคา ไม่อ่านชื่อผู้จำหน่าย
+// อ่านเฉพาะ รหัส วันที่ เลขที่เอกสาร เลขล็อต จำนวน ราคา และรหัสผู้จำหน่าย (ไม่อ่านชื่อผู้จำหน่าย)
 
 export const COST_FILE_ERROR = {
   NO_HEADER: 'ไม่พบหัวตาราง "รหัสสินค้า EX." และ "รหัสสินค้า IN." กรุณาใช้ไฟล์ต้นทุนของฝ่ายบัญชี',
@@ -14,11 +14,18 @@ export const EXPRESS_CODE_ALIAS = {
   VAKB5: 'VAKB5-C',
 }
 
-export const ISSUE = { NO_PRODUCT: 'no-product', NO_PRICE: 'no-price', NO_DATE: 'no-date', BAD_QTY: 'bad-qty' }
+// รหัสเดียวกันแต่คนละสินค้าตามผู้จำหน่าย ใช้ก่อน EXPRESS_CODE_ALIAS
+// PU0092 = ไฟล์ Product-Cost-K: VAKB5 คือ VAKB5-K (ผู้ใช้ยืนยัน 2026-12-29)
+export const SUPPLIER_CODE_ALIAS = {
+  PU0092: { VAKB5: 'VAKB5-K' },
+}
+
+export const ISSUE = { NO_PRODUCT: 'no-product', NO_PRICE: 'no-price', ZERO_PRICE: 'zero-price', NO_DATE: 'no-date', BAD_QTY: 'bad-qty' }
 
 export const ISSUE_LABEL = {
   [ISSUE.NO_PRODUCT]: 'ไม่มีรหัสนี้ในระบบ',
   [ISSUE.NO_PRICE]: 'ไม่มีราคาในไฟล์',
+  [ISSUE.ZERO_PRICE]: 'ราคา 0 บาท (ถ้าเป็นของแถมจริง เพิ่มล็อตเองได้)',
   [ISSUE.NO_DATE]: 'ไม่มีวันที่',
   [ISSUE.BAD_QTY]: 'จำนวนไม่ถูกต้อง',
 }
@@ -57,6 +64,7 @@ function findColumns(rows) {
   const balance = head.indexOf('คงเหลือ')
   const inBalance = (title) => (balance === -1 ? -1 : sub.indexOf(title, balance))
   const col = {
+    supplier: head.indexOf('รหัสผู้จำหน่าย'),
     date: head.indexOf('วันที่'),
     doc: head.indexOf('เลขที่'),
     bill: head.indexOf('เลขที่บิล'),
@@ -98,6 +106,7 @@ export function parseCostFile(rows) {
     seen.set(base, nth)
     items.push({
       row: first + 1 + i,
+      supplier: col.supplier === -1 ? '' : cellText(r[col.supplier]),
       ex,
       sku,
       name: cellText(r[col.name]),
@@ -121,8 +130,9 @@ export function createMatcher(products) {
     const key = looseCode(p.sku)
     loose.set(key, loose.has(key) ? null : p)
   }
-  return ({ ex, sku }) => {
-    const alias = EXPRESS_CODE_ALIAS[looseCode(ex || sku)]
+  return ({ ex, sku, supplier }) => {
+    const code = looseCode(ex || sku)
+    const alias = SUPPLIER_CODE_ALIAS[looseCode(supplier)]?.[code] ?? EXPRESS_CODE_ALIAS[code]
     if (alias) return exact.get(alias.toUpperCase()) ?? null
     if (sku !== '') return exact.get(sku.toUpperCase()) ?? loose.get(looseCode(sku)) ?? loose.get(looseCode(ex)) ?? null
     return loose.get(looseCode(ex)) ?? null
@@ -132,9 +142,34 @@ export function createMatcher(products) {
 const issueOf = (item, product) => {
   if (!product) return ISSUE.NO_PRODUCT
   if (item.unitCost === null || item.unitCost < 0) return ISSUE.NO_PRICE
+  if (item.unitCost === 0) return ISSUE.ZERO_PRICE
   if (!item.lotDate) return ISSUE.NO_DATE
   if (item.qty === null || item.qty <= 0) return ISSUE.BAD_QTY
   return null
+}
+
+// แถวที่ไม่นำเข้า รวมรหัสเดียวกัน + เหตุผลเดียวกันเป็นกลุ่ม (ไฟล์ที่รหัสหนึ่งมีหลายสิบแถวจะได้อ่านง่าย)
+export function groupIssues(issues) {
+  const groups = new Map()
+  for (const x of issues) {
+    const code = x.sku || x.ex
+    const key = `${code}|${x.issue}`
+    const g = groups.get(key)
+    if (g) g.rows.push(x.row)
+    else groups.set(key, { key, code, name: x.name, issue: x.issue, rows: [x.row] })
+  }
+  return [...groups.values()]
+}
+
+// [10, 11, 12, 15] → '10–12, 15'
+export function rowRanges(rows) {
+  const parts = []
+  for (const row of rows) {
+    const last = parts.at(-1)
+    if (last && row === last[1] + 1) last[1] = row
+    else parts.push([row, row])
+  }
+  return parts.map(([a, b]) => (a === b ? String(a) : `${a}–${b}`)).join(', ')
 }
 
 // แผนนำเข้า: lots = ล็อตใหม่ที่จะบันทึก, existing = เคยนำเข้าแล้ว (ข้าม), issues = ไม่นำเข้า, warnings = นำเข้าแต่ควรตรวจ

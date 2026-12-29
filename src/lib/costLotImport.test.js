@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { ISSUE, createMatcher, fileDate, looseCode, parseCostFile, planCostImport } from './costLotImport.js'
+import { ISSUE, createMatcher, fileDate, groupIssues, looseCode, parseCostFile, planCostImport, rowRanges } from './costLotImport.js'
 
 // ข้อมูลสมมติ (ไม่ใช่ราคาจริง)
-const HEAD = ['ชื่อผู้จำหน่าย', 'วันที่', 'เลขที่', 'เลขที่บิล', 'รหัสสินค้า EX.', 'รหัสสินค้า IN.', 'รายละเอียด', 'จำนวน', 'ราคาต่อหน่วยก่อนVat', 'รับเข้า', null, 'คงเหลือ', null, null, null]
-const SUB = [null, null, null, null, null, null, null, null, 'EXP.', 'Lot No.', 'ว.ด.ป.', 'Lot No.', 'ว.ด.ป.', 'จำนวน', 'ราคาต่อหน่วย']
+const HEAD = ['รหัสผู้จำหน่าย', 'ชื่อผู้จำหน่าย', 'วันที่', 'เลขที่', 'เลขที่บิล', 'รหัสสินค้า EX.', 'รหัสสินค้า IN.', 'รายละเอียด', 'จำนวน', 'ราคาต่อหน่วยก่อนVat', 'รับเข้า', null, 'คงเหลือ', null, null, null]
+const SUB = [null, null, null, null, null, null, null, null, null, 'EXP.', 'Lot No.', 'ว.ด.ป.', 'Lot No.', 'ว.ด.ป.', 'จำนวน', 'ราคาต่อหน่วย']
 const day = (y, m, d) => new Date(Date.UTC(y, m - 1, d))
-const line = ({ ex, sku = null, date = day(1969, 12, 6), doc = 'IM1', qty = 10, landed = 5, lotNo = 'L1', lotDate = null, lotPrice = landed }) => [
-  'ผู้จำหน่ายสมมติ', date, doc, 'B1', ex, sku, 'สินค้า', qty, landed, null, null, lotNo, lotDate, null, lotPrice,
+const line = ({ supplier = 'IM1', ex, sku = null, date = day(1969, 12, 6), doc = 'IM1', qty = 10, landed = 5, lotNo = 'L1', lotDate = null, lotPrice = landed }) => [
+  supplier, 'ผู้จำหน่ายสมมติ', date, doc, 'B1', ex, sku, 'สินค้า', qty, landed, null, null, lotNo, lotDate, null, lotPrice,
 ]
 const file = (...lines) => [['รายงาน'], HEAD, SUB, ...lines.map(line)]
 const product = (sku) => ({ id: sku, sku })
@@ -65,6 +65,28 @@ describe('createMatcher', () => {
     expect(sku('Z 1')).toBeNull()
     expect(sku('', 'Z-1')).toBe('Z-1')
     expect(sku('AP004', 'AP-004')).toBeNull()
+  })
+})
+
+describe('ไฟล์ K (ผู้จำหน่าย PU0092)', () => {
+  it('VAKB5 แยก C/K ตามผู้จำหน่าย', () => {
+    const { items } = parseCostFile(file({ ex: 'VAKB5\u00a0', supplier: 'IM0014\u00a0' }, { ex: 'VAKB5\u00a0', supplier: 'PU0092\u00a0', doc: 'IM2' }))
+    const plan = planCostImport(items, [product('VAKB5-C'), product('VAKB5-K')], [])
+    expect(plan.lots.map((l) => l.productId)).toEqual(['VAKB5-C', 'VAKB5-K'])
+  })
+
+  it('ราคา 0 ไม่นำเข้า', () => {
+    const { items } = parseCostFile(file({ ex: 'A1', landed: null, lotPrice: 0 }))
+    const plan = planCostImport(items, [product('A1')], [])
+    expect(plan.lots).toHaveLength(0)
+    expect(plan.issues[0].issue).toBe(ISSUE.ZERO_PRICE)
+  })
+
+  it('รวมแถวที่ไม่นำเข้าตามรหัสและเหตุผล', () => {
+    const issues = [10, 11, 12, 15].map((row) => ({ row, ex: 'A1', sku: '', name: 'x', issue: ISSUE.NO_PRODUCT }))
+    const groups = groupIssues([...issues, { ...issues[0], row: 20, issue: ISSUE.NO_PRICE }])
+    expect(groups.map((g) => g.rows.length)).toEqual([4, 1])
+    expect(rowRanges(groups[0].rows)).toBe('10–12, 15')
   })
 })
 
