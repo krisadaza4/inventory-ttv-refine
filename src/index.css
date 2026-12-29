@@ -4413,8 +4413,8 @@ button.shelf-code.golden {
   color: var(--muted);
 }
 
-.cost-source.manual {
-  color: #b45309;
+.cost-source.estimated {
+  color: var(--low);
 }
 
 .cost-action-col {
@@ -4428,17 +4428,112 @@ button.shelf-code.golden {
   font-size: 13px;
 }
 
-.cost-editor .panel-body {
+.product-dialog.lots-dialog {
+  width: min(820px, calc(100vw - 32px));
+}
+
+.lots-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* แถวสูงตามเนื้อหา: ไม่ให้ตารางในกรอบเลื่อนหดตอนเปิดฟอร์ม */
+  grid-auto-rows: max-content;
   gap: 12px;
+  align-content: start;
 }
 
-.cost-editor-name {
+.lots-body p {
   margin: 0;
 }
 
-.cost-editor .hint {
+.lots-body ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.lots-total b {
+  color: var(--text-h);
+  font-size: 16px;
+}
+
+.lots-table td {
+  vertical-align: top;
+}
+
+.lots-table td.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lot-empty td {
+  opacity: 0.65;
+}
+
+.lot-extra td {
+  background: var(--low-bg);
+}
+
+.lot-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.lot-actions .btn + .btn {
+  margin-left: 6px;
+}
+
+.lot-add {
+  justify-self: start;
+}
+
+.lot-form {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.lot-form-head {
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.lot-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+
+.lot-form-grid label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.lot-form-grid input {
+  width: 100%;
+}
+
+.lot-form-wide {
+  grid-column: 1 / -1;
+}
+
+.lot-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.lots-stats {
+  grid-template-columns: repeat(3, 1fr);
   margin: 0;
+}
+
+.lots-preview {
+  max-height: 320px;
+  overflow: auto;
 }
 
 .cost-history {
@@ -4464,10 +4559,6 @@ button.shelf-code.golden {
   margin: 0;
 }
 
-.cost-editor .form-actions .cost-clear {
-  margin-right: auto;
-}
-
 @media (max-width: 1100px) {
   .cost-stats {
     grid-template-columns: repeat(2, 1fr);
@@ -4477,6 +4568,53 @@ button.shelf-code.golden {
 @media (max-width: 760px) {
   .cost-stats .stat b {
     font-size: 18px;
+  }
+
+  .product-dialog.lots-dialog {
+    width: 100vw;
+  }
+
+  .lot-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* มือถือ: 1 ล็อต = 1 การ์ด ปุ่มแก้ไข/ลบไม่หลุดขอบจอ */
+  .lots-cards,
+  .lots-cards tbody {
+    display: block;
+  }
+
+  .lots-cards thead {
+    display: none;
+  }
+
+  .lots-cards tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .lots-cards td {
+    border: none;
+    padding: 4px 12px;
+    text-align: left;
+  }
+
+  .lots-cards td:first-child,
+  .lots-cards td.lot-actions {
+    grid-column: 1 / -1;
+  }
+
+  .lots-cards td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .lots-cards td:empty {
+    display: none;
   }
 
   .cost-table .sub {

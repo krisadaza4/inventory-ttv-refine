@@ -1,57 +1,82 @@
-// ราคาทุนสินค้า (v1.39.0): ทุนต่อหน่วยจาก Express (เข้าก่อนออกก่อน) หรือฝ่ายบัญชีกรอกเอง
-// มูลค่า = คงเหลือในระบบนี้ (ยอดของ Store/QC) × ทุนต่อหน่วย (ฝ่ายบัญชีกำหนด 2026-12-17)
+// ต้นทุนสินค้าต่อล็อต (v1.45.0): 1 สินค้ามีหลายล็อต แต่ละล็อตมีวันที่ เลขล็อต จำนวนรับเข้า และราคาของตัวเอง
+// จำนวนที่เหลือของแต่ละล็อตคิดจากคงเหลือในระบบ (ยอดของ Store/QC) แบบเข้าก่อนออกก่อน (ผู้ใช้กำหนด 2026-12-29)
 
-export const COST_SOURCE = { EXPRESS: 'express', MANUAL: 'manual' }
+export const LOT_SOURCE = { IMPORT: 'import', MANUAL: 'manual' }
 
-export const COST_SOURCE_LABEL = {
-  [COST_SOURCE.EXPRESS]: 'Express',
-  [COST_SOURCE.MANUAL]: 'กรอกเอง',
+export const LOT_SOURCE_LABEL = {
+  [LOT_SOURCE.IMPORT]: 'ไฟล์บัญชี',
+  [LOT_SOURCE.MANUAL]: 'กรอกเอง',
 }
 
-// ตัวกรองในหน้าต้นทุน
-export const COST_FILTER = { ALL: '', WITH: 'with', MISSING: 'missing', MISSING_STOCK: 'missing-stock' }
+// ตัวกรองในหน้าต้นทุน (ESTIMATED = ของในระบบมากกว่าจำนวนที่รับเข้าทุกล็อต)
+export const COST_FILTER = { ALL: '', WITH: 'with', MULTI: 'multi', ESTIMATED: 'estimated', MISSING: 'missing', MISSING_STOCK: 'missing-stock' }
 
-export const COST_COLUMNS = 'product_id, unit_cost, source, express_code, note, updated_at'
-export const COST_HISTORY_COLUMNS = 'id, product_id, old_cost, new_cost, source, changed_at'
+export const LOT_COLUMNS = 'id, product_id, lot_date, lot_no, qty, unit_cost, source, import_key, note, created_at, updated_at'
+export const LOT_HISTORY_COLUMNS = 'id, product_id, action, old_lot, new_lot, changed_at'
 
 export const MAX_UNIT_COST = 9999999999
+export const MAX_LOT_QTY = 9999999999
 export const COST_DECIMALS = 4
+export const QTY_DECIMALS = 2
 export const NOTE_MAX = 200
+export const LOT_NO_MAX = 60
 
 const round2 = (n) => Math.round(n * 100) / 100
+const round4 = (n) => Math.round(n * 10000) / 10000
 const toNumberOrNull = (v) => (v === null || v === undefined || v === '' ? null : Number(v))
+const textOrNull = (v) => {
+  const text = String(v ?? '').trim()
+  return text === '' ? null : text
+}
 
-export function toProductCost(row) {
+export function toCostLot(row) {
   return {
+    id: row.id,
     productId: row.product_id,
+    lotDate: row.lot_date,
+    lotNo: row.lot_no ?? '',
+    qty: toNumberOrNull(row.qty),
     unitCost: Number(row.unit_cost),
     source: row.source,
-    expressCode: row.express_code ?? '',
+    importKey: row.import_key ?? '',
     note: row.note ?? '',
+    createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
 }
 
-export function toCostHistory(row) {
+const toHistoryLot = (lot) =>
+  lot && { lotDate: lot.lot_date, lotNo: lot.lot_no ?? '', qty: toNumberOrNull(lot.qty), unitCost: Number(lot.unit_cost) }
+
+export function toLotHistory(row) {
   return {
     id: row.id,
     productId: row.product_id,
-    oldCost: toNumberOrNull(row.old_cost),
-    newCost: toNumberOrNull(row.new_cost),
-    source: row.source ?? '',
+    action: row.action,
+    oldLot: toHistoryLot(row.old_lot ?? null),
+    newLot: toHistoryLot(row.new_lot ?? null),
     changedAt: row.changed_at,
   }
 }
 
-// ทุนที่กรอกเอง: ส่งเฉพาะคอลัมน์ที่ grant ไว้ (updated_at / updated_by ฐานข้อมูลใส่เอง)
-export function toManualCostRow({ productId, unitCost, note }) {
-  const text = String(note ?? '').trim()
+// คอลัมน์ที่แก้ได้ (updated_at / updated_by ฐานข้อมูลใส่เอง) แก้ล็อตจากไฟล์ = นับเป็นกรอกเอง
+export function toLotUpdateRow({ lotDate, lotNo, qty, unitCost, note }) {
   return {
-    product_id: productId,
+    lot_date: lotDate,
+    lot_no: textOrNull(lotNo),
+    qty: qty ?? null,
     unit_cost: unitCost,
-    source: COST_SOURCE.MANUAL,
-    express_code: null,
-    note: text === '' ? null : text,
+    source: LOT_SOURCE.MANUAL,
+    note: textOrNull(note),
+  }
+}
+
+export function toLotInsertRow(lot) {
+  return {
+    ...toLotUpdateRow(lot),
+    product_id: lot.productId,
+    source: lot.importKey ? LOT_SOURCE.IMPORT : LOT_SOURCE.MANUAL,
+    import_key: textOrNull(lot.importKey),
   }
 }
 
@@ -67,20 +92,91 @@ export function parseUnitCost(input) {
   return { value }
 }
 
-// แถวของตารางต้นทุน: ทุกสินค้า (มีทุนหรือยังไม่มี) คงเหลือติดลบคิดมูลค่าเป็น 0
-export function buildCostRows(products, costs) {
-  const byProduct = new Map(costs.map((c) => [c.productId, c]))
+// จำนวนรับเข้าของล็อต → { value } หรือ { error } ว่างได้ (value: null = ไม่ทราบจำนวน)
+export function parseLotQty(input) {
+  const text = String(input ?? '').trim().replace(/,/g, '')
+  if (text === '') return { value: null }
+  if (!/^\d+(\.\d+)?$/.test(text) || Number(text) === 0) return { error: 'จำนวนต้องเป็นตัวเลขมากกว่า 0' }
+  const [, decimals = ''] = text.split('.')
+  if (decimals.length > QTY_DECIMALS) return { error: `ทศนิยมได้ไม่เกิน ${QTY_DECIMALS} ตำแหน่ง` }
+  const value = Number(text)
+  if (value > MAX_LOT_QTY) return { error: 'จำนวนมากเกินไป' }
+  return { value }
+}
+
+// ใหม่ → เก่า วันเดียวกันดูเลขล็อต แล้ว id (ลำดับคงที่ทุกครั้งที่เปิด)
+export const sortLots = (lots) =>
+  [...lots].sort(
+    (a, b) =>
+      b.lotDate.localeCompare(a.lotDate) ||
+      String(b.lotNo).localeCompare(String(a.lotNo), 'en', { numeric: true }) ||
+      String(b.id).localeCompare(String(a.id)),
+  )
+
+// ราคาเฉลี่ยถ่วงน้ำหนักด้วยจำนวนรับเข้า ใช้เฉพาะส่วนที่เกินจำนวนรับเข้าของทุกล็อต
+function averageLotCost(lots) {
+  const known = lots.filter((l) => l.qty !== null)
+  const qty = known.reduce((sum, l) => sum + l.qty, 0)
+  if (qty === 0) return null
+  return round4(known.reduce((sum, l) => sum + l.qty * l.unitCost, 0) / qty)
+}
+
+// เข้าก่อนออกก่อน: ของเก่าออกไปแล้ว ของที่เหลือจึงมาจากล็อตใหม่สุดไล่ย้อนลงไป
+// extraQty = ของในระบบที่มากกว่าจำนวนรับเข้าทุกล็อต ยึดจำนวนตามระบบ คิดราคาเฉลี่ยของล็อตไปก่อน
+export function allocateLots(onHand, lots) {
+  let left = Math.max(0, Number(onHand) || 0)
+  const sorted = sortLots(lots)
+  const remainingOf = new Map()
+  // ล็อตไม่ระบุจำนวนคิดทีหลังเสมอ: รับเฉพาะส่วนที่ล็อตอื่นไม่ครอบคลุม ไม่ว่าวันที่จะใหม่แค่ไหน
+  for (const lot of [...sorted.filter((l) => l.qty !== null), ...sorted.filter((l) => l.qty === null)]) {
+    const remaining = lot.qty === null ? left : Math.min(left, lot.qty)
+    left = round2(left - remaining)
+    remainingOf.set(lot, remaining)
+  }
+  const allocated = sorted.map((lot) => {
+    const remaining = remainingOf.get(lot)
+    return { ...lot, remaining, value: round2(remaining * lot.unitCost) }
+  })
+  const extraCost = left > 0 ? averageLotCost(lots) : null
+  const extraValue = extraCost === null ? 0 : round2(left * extraCost)
+  return {
+    lots: allocated,
+    extraQty: extraCost === null ? 0 : left,
+    extraCost,
+    extraValue,
+    value: round2(allocated.reduce((sum, l) => sum + l.value, extraValue)),
+  }
+}
+
+// แถวของตารางต้นทุน: ทุกสินค้า (มีล็อตหรือยังไม่มี) คงเหลือติดลบคิดมูลค่าเป็น 0
+// minCost/maxCost = ช่วงราคาของล็อตที่ยังมีของ (ของหมด = ราคาล็อตล่าสุด)
+// รอซ่อมไม่รู้ว่ามาจากล็อตไหน ใช้ราคาเฉลี่ยของของที่เหลือ (ของหมด = ล็อตล่าสุด)
+export function buildCostRows(products, lots) {
+  const byProduct = new Map()
+  for (const lot of lots) {
+    const list = byProduct.get(lot.productId)
+    if (list) list.push(lot)
+    else byProduct.set(lot.productId, [lot])
+  }
   return products.map((product) => {
-    const cost = byProduct.get(product.id) ?? null
-    const unitCost = cost ? cost.unitCost : null
+    const own = byProduct.get(product.id) ?? []
+    if (own.length === 0) {
+      return { product, lots: [], hasCost: false, minCost: null, maxCost: null, liveLots: 0, extraQty: 0, extraCost: null, extraValue: 0, value: null, repairValue: null }
+    }
+    const result = allocateLots(product.onHand, own)
+    const live = result.lots.filter((l) => l.remaining > 0)
+    const prices = (live.length > 0 ? live : result.lots.slice(0, 1)).map((l) => l.unitCost)
     const onHand = Math.max(0, Number(product.onHand) || 0)
     const repairQty = Math.max(0, Number(product.repairQty) || 0)
+    const repairCost = onHand > 0 ? result.value / onHand : prices[0]
     return {
       product,
-      cost,
-      unitCost,
-      value: unitCost === null ? null : round2(unitCost * onHand),
-      repairValue: unitCost === null ? null : round2(unitCost * repairQty),
+      ...result,
+      hasCost: true,
+      minCost: Math.min(...prices),
+      maxCost: Math.max(...prices),
+      liveLots: live.length,
+      repairValue: round2(repairCost * repairQty),
     }
   })
 }
@@ -88,13 +184,14 @@ export function buildCostRows(products, costs) {
 const hasStock = (row) => Number(row.product.onHand) > 0 || Number(row.product.repairQty) > 0
 
 export function summarizeCosts(rows) {
-  const summary = { count: rows.length, withCost: 0, missing: 0, missingWithStock: 0, stockValue: 0, repairValue: 0 }
+  const summary = { count: rows.length, withCost: 0, missing: 0, missingWithStock: 0, estimated: 0, stockValue: 0, repairValue: 0 }
   for (const row of rows) {
-    if (row.unitCost === null) {
+    if (!row.hasCost) {
       summary.missing += 1
       if (hasStock(row)) summary.missingWithStock += 1
     } else {
       summary.withCost += 1
+      if (row.extraQty > 0) summary.estimated += 1
       summary.stockValue += row.value
       summary.repairValue += row.repairValue
     }
@@ -111,7 +208,7 @@ export function costsByCategory(rows) {
     const key = String(row.product.category ?? '').trim() || 'ไม่ระบุหมวด'
     const g = groups.get(key) ?? { category: key, count: 0, withCost: 0, stockValue: 0, repairValue: 0 }
     g.count += 1
-    if (row.unitCost !== null) {
+    if (row.hasCost) {
       g.withCost += 1
       g.stockValue += row.value
       g.repairValue += row.repairValue
@@ -124,15 +221,17 @@ export function costsByCategory(rows) {
 }
 
 export function filterCostRows(rows, filter) {
-  if (filter === COST_FILTER.WITH) return rows.filter((r) => r.unitCost !== null)
-  if (filter === COST_FILTER.MISSING) return rows.filter((r) => r.unitCost === null)
-  if (filter === COST_FILTER.MISSING_STOCK) return rows.filter((r) => r.unitCost === null && hasStock(r))
+  if (filter === COST_FILTER.WITH) return rows.filter((r) => r.hasCost)
+  if (filter === COST_FILTER.MULTI) return rows.filter((r) => r.liveLots > 1)
+  if (filter === COST_FILTER.ESTIMATED) return rows.filter((r) => r.extraQty > 0)
+  if (filter === COST_FILTER.MISSING) return rows.filter((r) => !r.hasCost)
+  if (filter === COST_FILTER.MISSING_STOCK) return rows.filter((r) => !r.hasCost && hasStock(r))
   return rows
 }
 
 const SORT_VALUE = {
   sku: (r) => r.product.sku,
-  unitCost: (r) => r.unitCost,
+  unitCost: (r) => r.maxCost,
   onHand: (r) => Number(r.product.onHand),
   value: (r) => r.value,
   repairValue: (r) => r.repairValue,

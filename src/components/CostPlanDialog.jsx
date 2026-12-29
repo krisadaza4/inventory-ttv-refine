@@ -5,7 +5,7 @@ import ProductDialog from './ProductDialog.jsx'
 const STATUS_BADGE = {
   done: ['ok', 'ใช้ได้แล้ว'],
   next: ['low', 'แผน'],
-  ask: ['out', 'รอข้อมูล'],
+  ask: ['out', 'รอตรวจ'],
 }
 
 // หน้าต่าง "แผนระบบต้นทุนสินค้า" หน้าตาแบบเดียวกับ "มีอะไรใหม่"
@@ -18,7 +18,7 @@ export default function CostPlanDialog({ open, seen, onClose }) {
       <div className="panel">
         <div className="panel-head">แผนระบบต้นทุนสินค้า</div>
         <div className="panel-body cl-body">
-          <p className="cost-plan-lead dim">สรุปคร่าว ๆ สำหรับฝ่ายบัญชี: ตอนนี้ทำอะไรได้แล้ว และกำลังจะทำอะไรต่อ</p>
+          <p className="cost-plan-lead dim">สรุปคร่าว ๆ สำหรับฝ่ายบัญชี: ระบบคิดต้นทุนอย่างไร และมีอะไรที่ต้องตรวจต่อ</p>
           {COST_PLAN.map((section) => {
             const [tone, label] = STATUS_BADGE[section.status]
             return (

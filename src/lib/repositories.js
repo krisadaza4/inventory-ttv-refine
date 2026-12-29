@@ -34,7 +34,7 @@ import {
   toBackupLog,
   toOffsiteLog,
 } from './autoBackup.js'
-import { COST_COLUMNS, COST_HISTORY_COLUMNS, toCostHistory, toManualCostRow, toProductCost } from './costs.js'
+import { LOT_COLUMNS, LOT_HISTORY_COLUMNS, toCostLot, toLotHistory, toLotInsertRow, toLotUpdateRow } from './costs.js'
 import { isPlainCell } from './shelf.js'
 import { groupIdsByValue } from './bulkEdit.js'
 import { IMAGE_BUCKET, IMAGE_URL_TTL, LOGO_PATH, imagePathFor } from './productImages.js'
@@ -511,50 +511,52 @@ export function createRepository(client) {
       return { sales: all, error: null }
     },
 
-    // ราคาทุนสินค้า: อ่านได้เฉพาะ Developer / MD / ฝ่ายบัญชี (RLS) บทบาทอื่นได้รายการว่าง
-    async listProductCosts() {
-      const all = []
-      for (let from = 0; from < EXPORT_MAX_ROWS; from += EXPORT_PAGE_SIZE) {
-        const { data, error } = await run(() =>
-          client
-            .from('product_costs')
-            .select(COST_COLUMNS)
-            .order('product_id', { ascending: true })
-            .range(from, from + EXPORT_PAGE_SIZE - 1),
-        )
-        if (error) return { costs: [], error }
-        all.push(...data.map(toProductCost))
-        if (data.length < EXPORT_PAGE_SIZE) break
-      }
-      return { costs: all, error: null }
+    // ต้นทุนต่อล็อต: อ่านได้เฉพาะ Developer / MD / ฝ่ายบัญชี (RLS) บทบาทอื่นได้รายการว่าง
+    async listCostLots() {
+      const { rows, error } = await fetchAll((from, to) =>
+        client.from('product_cost_lots').select(LOT_COLUMNS).order('id', { ascending: true }).range(from, to),
+      )
+      return { lots: rows.map(toCostLot), error }
     },
 
-    // กรอกทุนเอง (ไม่มีแล้วเพิ่ม มีแล้วแก้ทับ) ฐานข้อมูลบันทึกประวัติให้เอง
-    async saveProductCost(cost) {
+    // มี id = แก้ล็อตเดิม ไม่มี = เพิ่มล็อต ฐานข้อมูลบันทึกประวัติให้เอง
+    // แก้: ขอแถวกลับมาด้วย ล็อตที่คนอื่นลบไปแล้วจะแจ้งไม่พบ แทนที่จะเงียบ
+    async saveCostLot(lot) {
       const { error } = await run(() =>
-        client.from('product_costs').upsert(toManualCostRow(cost), { onConflict: 'product_id' }),
+        lot.id
+          ? client.from('product_cost_lots').update(toLotUpdateRow(lot)).eq('id', lot.id).select('id').single()
+          : client.from('product_cost_lots').insert(toLotInsertRow(lot)),
       )
       return { error }
     },
 
-    // ล้างทุนของสินค้า (กลับเป็น "ยังไม่มีทุน") ประวัติยังอยู่
-    async deleteProductCost(productId) {
-      const { error } = await run(() => client.from('product_costs').delete().eq('product_id', productId))
+    async deleteCostLot(id) {
+      const { error } = await run(() => client.from('product_cost_lots').delete().eq('id', id))
       return { error }
     },
 
-    // ประวัติการเปลี่ยนทุนของสินค้า ล่าสุดก่อน
-    async listCostHistory(productId, limit = 20) {
+    // นำเข้าจากไฟล์บัญชี: แถวที่เคยนำเข้าแล้ว (import_key ซ้ำ) ข้าม ไม่ทับที่แก้ไว้
+    async importCostLots(lots) {
+      const { error } = await run(() =>
+        client
+          .from('product_cost_lots')
+          .upsert(lots.map(toLotInsertRow), { onConflict: 'import_key', ignoreDuplicates: true }),
+      )
+      return { error }
+    },
+
+    // ประวัติการเพิ่ม/แก้/ลบล็อตของสินค้า ล่าสุดก่อน
+    async listLotHistory(productId, limit = 20) {
       const { data, error } = await run(() =>
         client
-          .from('product_cost_history')
-          .select(COST_HISTORY_COLUMNS)
+          .from('product_cost_lot_history')
+          .select(LOT_HISTORY_COLUMNS)
           .eq('product_id', productId)
           .order('changed_at', { ascending: false })
           .order('id', { ascending: false })
           .limit(limit),
       )
-      return { history: error ? [] : data.map(toCostHistory), error }
+      return { history: error ? [] : data.map(toLotHistory), error }
     },
 
     // นำเข้ายอดขายรายเดือน (admin): มีแล้วแก้ทับ ไม่มีเพิ่มใหม่ ทีละ IMPORT_BATCH_SIZE

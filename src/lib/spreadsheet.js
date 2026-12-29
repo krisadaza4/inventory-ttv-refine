@@ -1,3 +1,4 @@
+import { LOT_SOURCE_LABEL } from './costs.js'
 import { bangkokParts, formatThaiDate, formatThaiDateTime } from './dateFormat.js'
 import { MONTH_LABELS, toBuddhistYear } from './monthlySales.js'
 import { MOVEMENT_LABEL, STOCK_STATUS, getStockStatus, signedQuantity, totalQty } from './stockRules.js'
@@ -113,26 +114,53 @@ export function monthlySalesSheet(rows) {
   ]
 }
 
-// ต้นทุนสินค้า: ทุนต่อหน่วย × คงเหลือในระบบ (ยังไม่มีทุน = ช่องว่าง)
+// ต้นทุนสินค้า: คงเหลือในระบบ × ราคาของแต่ละล็อต (ยังไม่มีทุน = ช่องว่าง)
 const MONEY_FORMAT = '#,##0.00'
 const money = (value) => (value === null || value === undefined ? text('') : { value: Number(value), type: Number, format: MONEY_FORMAT })
-const COST_SOURCE_TEXT = { express: 'Express', manual: 'กรอกเอง' }
+const unitCost = (value) => (value === null ? text('') : { value, type: Number, format: '#,##0.00##' })
 
 export function costSheet(rows) {
   return [
-    header(['รหัสสินค้า', 'ชื่อสินค้า', 'หมวดหมู่', 'หน่วย', 'ทุน/หน่วย', 'ที่มา', 'คงเหลือ', 'มูลค่าคงเหลือ', 'รอซ่อม', 'มูลค่ารอซ่อม']),
+    header(['รหัสสินค้า', 'ชื่อสินค้า', 'หมวดหมู่', 'หน่วย', 'ทุนต่ำสุด', 'ทุนสูงสุด', 'ล็อตที่เหลือ', 'คงเหลือ', 'เกินจำนวนรับเข้า', 'มูลค่าคงเหลือ', 'รอซ่อม', 'มูลค่ารอซ่อม']),
     ...rows.map((r) => [
       text(r.product.sku),
       text(r.product.name),
       text(r.product.subcategory ? `${r.product.category} › ${r.product.subcategory}` : r.product.category),
       text(r.product.unit),
-      r.unitCost === null ? text('') : { value: r.unitCost, type: Number, format: '#,##0.00##' },
-      text(r.cost ? COST_SOURCE_TEXT[r.cost.source] ?? r.cost.source : 'ยังไม่มีทุน'),
+      unitCost(r.minCost),
+      unitCost(r.maxCost),
+      r.hasCost ? number(r.liveLots) : text('ยังไม่มีทุน'),
       number(r.product.onHand),
+      number(r.extraQty),
       money(r.value),
       number(r.product.repairQty),
       money(r.repairValue),
     ]),
+  ]
+}
+
+// 1 แถวต่อ 1 ล็อต + แถว "เกินจำนวนรับเข้า" (ราคาเฉลี่ย) รวมมูลค่าแล้วเท่ากับแผ่นรายสินค้า
+export function costLotsSheet(rows) {
+  return [
+    header(['รหัสสินค้า', 'ชื่อสินค้า', 'หน่วย', 'วันที่ล็อต', 'เลขล็อต', 'รับเข้า', 'เหลือ', 'ทุน/หน่วย', 'มูลค่า', 'ที่มา', 'หมายเหตุ']),
+    ...rows.flatMap((r) => {
+      const first = [text(r.product.sku), text(r.product.name), text(r.product.unit)]
+      const lots = r.lots.map((l) => [
+        ...first,
+        text(formatThaiDate(l.lotDate)),
+        text(l.lotNo),
+        l.qty === null ? text('') : number(l.qty),
+        number(l.remaining),
+        unitCost(l.unitCost),
+        money(l.value),
+        text(LOT_SOURCE_LABEL[l.source] ?? l.source),
+        text(l.note),
+      ])
+      if (r.extraQty > 0) {
+        lots.push([...first, text(''), text(''), text(''), number(r.extraQty), unitCost(r.extraCost), money(r.extraValue), text('ราคาเฉลี่ย'), text('เกินจำนวนรับเข้า')])
+      }
+      return lots
+    }),
   ]
 }
 
