@@ -17,7 +17,7 @@ export default function BackupButton({ repository, onBackedUp }) {
     try {
       const [productsResult, movementsResult, salesResult] = await Promise.all([
         repository.listProducts({ includeInactive: true }),
-        repository.listAllMovements(),
+        repository.listAllMovements({ balances: true }),
         repository.listMonthlySales(),
       ])
       const failed = productsResult.error ?? movementsResult.error ?? salesResult.error

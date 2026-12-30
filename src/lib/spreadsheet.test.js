@@ -87,6 +87,7 @@ describe('movementSheet', () => {
       productName: 'น้ำดื่ม',
       type: 'out',
       quantity: 3,
+      balance: 0,
       unit: 'ขวด',
       recordedByName: 'มานี',
       note: null,
@@ -112,6 +113,7 @@ describe('movementSheet', () => {
       'ชื่อสินค้า',
       'ประเภท',
       'จำนวน (+/−)',
+      'คงเหลือ',
       'หน่วย',
       'ผู้บันทึก',
       'หมายเหตุ',
@@ -126,8 +128,8 @@ describe('movementSheet', () => {
 
   it('วันที่ พ.ศ., เวลาบันทึก (เวลาไทย), ประเภทไทย, จำนวนมีเครื่องหมายตามประเภท', () => {
     const [, out, adjust] = movementSheet(movements)
-    expect(values(out)).toEqual(['29 ก.ย. 2569', '09:05', '00123', 'น้ำดื่ม', 'เบิกออก', -3, 'ขวด', 'มานี', '', 'เครื่องดื่ม'])
-    expect(values(adjust)).toEqual(['28 ก.ย. 2569', '', 'US-2', 'สบู่', 'ปรับยอด', -1.5, 'ก้อน', 'สมชาย', 'นับสต็อก', ''])
+    expect(values(out)).toEqual(['29 ก.ย. 2569', '09:05', '00123', 'น้ำดื่ม', 'เบิกออก', -3, 0, 'ขวด', 'มานี', '', 'เครื่องดื่ม'])
+    expect(values(adjust)).toEqual(['28 ก.ย. 2569', '', 'US-2', 'สบู่', 'ปรับยอด', -1.5, '', 'ก้อน', 'สมชาย', 'นับสต็อก', ''])
     expect(out[2].type).toBe(String)
     expect(out[5].type).toBe(Number)
   })

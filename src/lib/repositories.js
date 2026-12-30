@@ -104,6 +104,15 @@ function filterMovements(query, { productId, type, dateFrom, dateTo }) {
   return q
 }
 
+// เติม balance = คงเหลือ (ของดี) หลังรายการนั้น คำนวณในฐานข้อมูล จึงถูกแม้หน้าจอกรองอยู่
+// คำนวณไม่สำเร็จไม่ถือว่าโหลดประวัติพลาด: balance เป็น null
+async function withBalances(client, movements) {
+  if (movements.length === 0) return movements
+  const { data, error } = await run(() => client.rpc('movement_balances', { p_ids: movements.map((m) => m.id) }))
+  const byId = new Map(error ? [] : (data ?? []).map((r) => [r.id, Number(r.balance)]))
+  return movements.map((m) => ({ ...m, balance: byId.get(m.id) ?? null }))
+}
+
 // ตั้งใจไม่มีฟังก์ชันลบข้อมูลหลัก (ผังชั้นวางเป็นข้อมูลตำแหน่ง ลบได้) และบันทึกรายการเคลื่อนไหวผ่าน record_movement เท่านั้น
 export function createRepository(client) {
   return {
@@ -586,14 +595,17 @@ export function createRepository(client) {
         return query
           .order('movement_date', { ascending: false })
           .order('created_at', { ascending: false })
+          // บันทึกพร้อมกันเวลาเท่ากัน: id ตัดสิน ให้ลำดับตรงกับ movement_balances และแบ่งหน้าไม่ซ้ำ
+          .order('id', { ascending: true })
           .range(from, from + PAGE_SIZE - 1)
       })
       if (error) return { movements: [], hasMore: false, error }
-      return { movements: data.map(toMovement), hasMore: data.length === PAGE_SIZE, error: null }
+      return { movements: await withBalances(client, data.map(toMovement)), hasMore: data.length === PAGE_SIZE, error: null }
     },
 
     // ทุกรายการตามตัวกรอง (สำหรับส่งออก Excel) ล่าสุดก่อน
-    async listAllMovements({ productId, type, dateFrom, dateTo } = {}) {
+    // balances: true = เติมคงเหลือหลังรายการด้วย (เฉพาะที่ต้องแสดง)
+    async listAllMovements({ productId, type, dateFrom, dateTo, balances = false } = {}) {
       const all = []
       for (let from = 0; from < EXPORT_MAX_ROWS; from += EXPORT_PAGE_SIZE) {
         const { data, error } = await run(() => {
@@ -611,7 +623,8 @@ export function createRepository(client) {
             .range(from, from + EXPORT_PAGE_SIZE - 1)
         })
         if (error) return { movements: [], error }
-        all.push(...data.map(toMovement))
+        const rows = data.map(toMovement)
+        all.push(...(balances ? await withBalances(client, rows) : rows))
         if (data.length < EXPORT_PAGE_SIZE) break
       }
       return { movements: all, error: null }

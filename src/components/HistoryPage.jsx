@@ -45,7 +45,7 @@ export default function HistoryPage({ allProducts, repository }) {
     const filters = { productId, type, dateFrom: range.from, dateTo: range.to }
     const load = period
       ? repository
-          .listAllMovements(filters)
+          .listAllMovements({ ...filters, balances: true })
           .then((r) => ({ ...r, movements: filterByPeriod(r.movements, period), hasMore: false }))
       : repository.listMovements({ ...filters, page })
     load.then((result) => {
@@ -135,6 +135,7 @@ export default function HistoryPage({ allProducts, repository }) {
                     type,
                     dateFrom: range.from,
                     dateTo: range.to,
+                    balances: true,
                   })
                   return error ? { error } : { sheetData: movementSheet(filterByPeriod(all, period)) }
                 }}
@@ -272,6 +273,9 @@ export default function HistoryPage({ allProducts, repository }) {
                   <th>สินค้า</th>
                   <th className="hide-sm">ประเภท</th>
                   <th className="num">จำนวน</th>
+                  <th className="num hide-sm" title="คงเหลือหลังรายการนี้ (ไม่รวมรอซ่อม)">
+                    คงเหลือ
+                  </th>
                   <th className="hide-sm">ผู้บันทึก</th>
                   <th className="hide-sm">หมายเหตุ</th>
                 </tr>
@@ -283,6 +287,7 @@ export default function HistoryPage({ allProducts, repository }) {
                   const transfer = LEGACY_TRANSFER_TYPES.includes(m.type)
                   // เวลาที่กดบันทึกจริง (เวลาไทย) ถ้าบันทึกย้อนหลังคนละวัน แสดงวันเวลาที่บันทึกเต็ม
                   const recorded = bangkokParts(m.createdAt)
+                  const balance = m.balance === null ? '—' : `${formatQuantity(m.balance)} ${m.unit}`
                   const periodLabel = PERIOD_LABEL[periodOf(m.createdAt)]
                   return (
                     <tr key={m.id}>
@@ -307,7 +312,9 @@ export default function HistoryPage({ allProducts, repository }) {
                       <td className="hide-sm">{TYPE_LABEL[m.type]}</td>
                       <td className={`num nowrap ${transfer ? '' : amount < 0 ? 'minus' : 'plus'}`}>
                         {transfer ? `⇄ ${formatQuantity(amount)}` : formatQuantity(amount, { signed: true })} {m.unit}
+                        <div className="sub show-sm">เหลือ {balance}</div>
                       </td>
+                      <td className="num nowrap hide-sm">{balance}</td>
                       <td className="hide-sm">{m.recordedByName}</td>
                       <td className="hide-sm dim">{m.note || '—'}</td>
                     </tr>

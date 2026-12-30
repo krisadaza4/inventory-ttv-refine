@@ -473,8 +473,30 @@ describe('listMovements', () => {
       ['select', MOVEMENT_COLUMNS],
       ['order', 'movement_date', { ascending: false }],
       ['order', 'created_at', { ascending: false }],
+      ['order', 'id', { ascending: true }],
       ['range', 0, PAGE_SIZE - 1],
+      ['rpc', 'movement_balances', { p_ids: ['m1'] }],
     ])
+  })
+
+  // ตารางกับ rpc คืนผลคนละชุด
+  const balanceClient = (rpcResult) => {
+    const client = fakeClient({ data: [movementRow, { ...movementRow, id: 'm2' }], error: null })
+    client.rpc = () => Promise.resolve(rpcResult)
+    return client
+  }
+
+  it('เติมคงเหลือหลังรายการ (0 ไม่ใช่ไม่ทราบ)', async () => {
+    const client = balanceClient({ data: [{ id: 'm2', balance: '7.50' }, { id: 'm1', balance: 0 }], error: null })
+    const { movements } = await createRepository(client).listMovements()
+    expect(movements.map((m) => m.balance)).toEqual([0, 7.5])
+  })
+
+  it('คำนวณคงเหลือไม่สำเร็จ ยังแสดงประวัติได้', async () => {
+    const client = balanceClient({ data: null, error: { code: 'PGRST202' } })
+    const { movements, error } = await createRepository(client).listMovements()
+    expect(error).toBeNull()
+    expect(movements.map((m) => m.balance)).toEqual([null, null])
   })
 
   it('กรองตามสินค้าและประเภท และหน้าถัดไป', async () => {
@@ -571,6 +593,15 @@ describe('listAllMovements', () => {
     expect(client.calls).toContainEqual(['eq', 'type', 'out'])
     expect(client.calls).toContainEqual(['gte', 'movement_date', '2026-10-01'])
     expect(client.calls.some(([m]) => m === 'lte')).toBe(false)
+  })
+
+  it('เติมคงเหลือเฉพาะเมื่อขอ', async () => {
+    const plain = fakeClient({ data: [movementRow], error: null })
+    await createRepository(plain).listAllMovements()
+    expect(plain.calls.some(([m]) => m === 'rpc')).toBe(false)
+    const client = fakeClient({ data: [{ ...movementRow, balance: '4' }], error: null })
+    const { movements } = await createRepository(client).listAllMovements({ balances: true })
+    expect(movements[0].balance).toBe(4)
   })
 
   it('ผิดพลาดกลางทาง คืนรายการว่างและข้อความไทย', async () => {

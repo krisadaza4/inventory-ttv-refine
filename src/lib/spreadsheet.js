@@ -50,7 +50,7 @@ function recordedTime(m) {
 
 export function movementSheet(movements) {
   return [
-    header(['วันที่', 'เวลา', 'รหัสสินค้า', 'ชื่อสินค้า', 'ประเภท', 'จำนวน (+/−)', 'หน่วย', 'ผู้บันทึก', 'หมายเหตุ', 'หมวดหมู่']),
+    header(['วันที่', 'เวลา', 'รหัสสินค้า', 'ชื่อสินค้า', 'ประเภท', 'จำนวน (+/−)', 'คงเหลือ', 'หน่วย', 'ผู้บันทึก', 'หมายเหตุ', 'หมวดหมู่']),
     ...movements.map((m) => [
       text(formatThaiDate(m.movementDate)),
       text(recordedTime(m)),
@@ -58,6 +58,7 @@ export function movementSheet(movements) {
       text(m.productName),
       text(MOVEMENT_LABEL[m.type]),
       number(signedQuantity(m.type, m.quantity)),
+      optionalNumber(m.balance),
       text(m.unit),
       text(m.recordedByName),
       text(m.note),
