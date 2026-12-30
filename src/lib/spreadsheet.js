@@ -143,14 +143,15 @@ export function costSheet(rows) {
 // 1 แถวต่อ 1 ล็อต + แถว "เกินจำนวนรับเข้า" (ราคาเฉลี่ย) รวมมูลค่าแล้วเท่ากับแผ่นรายสินค้า
 export function costLotsSheet(rows) {
   return [
-    header(['รหัสสินค้า', 'ชื่อสินค้า', 'หน่วย', 'วันที่ล็อต', 'เลขล็อต', 'รับเข้า', 'เหลือ', 'ทุน/หน่วย', 'มูลค่า', 'ที่มา', 'หมายเหตุ']),
+    header(['รหัสสินค้า', 'ชื่อสินค้า', 'หน่วย', 'วันที่ล็อต', 'เลขล็อต', 'รับเข้า', 'เบิกออก', 'เหลือ', 'ทุน/หน่วย', 'มูลค่า', 'ที่มา', 'หมายเหตุ']),
     ...rows.flatMap((r) => {
       const first = [text(r.product.sku), text(r.product.name), text(r.product.unit)]
       const lots = r.lots.map((l) => [
         ...first,
         text(formatThaiDate(l.lotDate)),
         text(l.lotNo),
-        l.qty === null ? text('') : number(l.qty),
+        optionalNumber(l.qty),
+        optionalNumber(l.issued),
         number(l.remaining),
         unitCost(l.unitCost),
         money(l.value),
@@ -158,7 +159,7 @@ export function costLotsSheet(rows) {
         text(l.note),
       ])
       if (r.extraQty > 0) {
-        lots.push([...first, text(''), text(''), text(''), number(r.extraQty), unitCost(r.extraCost), money(r.extraValue), text('ราคาเฉลี่ย'), text('เกินจำนวนรับเข้า')])
+        lots.push([...first, text(''), text(''), text(''), text(''), number(r.extraQty), unitCost(r.extraCost), money(r.extraValue), text('ราคาเฉลี่ย'), text('เกินจำนวนรับเข้า')])
       }
       return lots
     }),

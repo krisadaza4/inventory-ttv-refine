@@ -49,6 +49,7 @@ export default function AutoBackupDialog({ repository, latest, latestOffsite, on
 
   const health = backupHealth(latest)
   const drive = offsiteHealth(latestOffsite)
+  const hasCost = files.some((f) => f.cost)
 
   return (
     <ProductDialog open label="ไฟล์สำรองอัตโนมัติ" onRequestClose={onClose} className="product-dialog backup-dialog">
@@ -61,6 +62,7 @@ export default function AutoBackupDialog({ repository, latest, latestOffsite, on
           <p className="hint">
             ระบบสำรองข้อมูลทั้งหมด (สินค้า ประวัติ ยอดขาย ชุดสินค้า ผังชั้นวาง) ทุกวันเวลา 18:00 น. เก็บรายวัน 14 ไฟล์
             รายสัปดาห์ 8 ไฟล์ และรายเดือน 12 ไฟล์ ไม่รวมรูปสินค้า
+            {hasCost && ' ราคาทุนแยกเป็นอีกไฟล์ เห็นเฉพาะ Developer, กรรมการผู้จัดการ และฝ่ายบัญชี'}
           </p>
           {drive ? (
             <>
@@ -108,6 +110,7 @@ export default function AutoBackupDialog({ repository, latest, latestOffsite, on
                   <tr key={file.path}>
                     <td data-label="ชนิด">
                       <span className={`backup-tier tier-${file.tier}`}>{TIER_LABEL[file.tier]}</span>
+                      {file.cost && <span className="backup-tier"> ราคาทุน</span>}
                     </td>
                     <td className="cell-main" data-label="วันที่">
                       {backupFileLabel(file.path)}

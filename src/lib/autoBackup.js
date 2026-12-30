@@ -4,6 +4,9 @@ import { THAI_MONTH_NAMES } from './thaiCalendar.js'
 // สำรองข้อมูลอัตโนมัติ (ฝั่งแอป): ไฟล์อยู่ใน bucket ส่วนตัว "backups" ระบบเขียนทุกวัน 18:00 เวลาไทย
 // ดู supabase/migration_auto_backup.sql และ supabase/functions/daily-backup
 export const BACKUP_BUCKET = 'backups'
+// ราคาทุนแยก bucket: ฐานข้อมูลให้เห็นเฉพาะ Developer / MD / ฝ่ายบัญชี path ในแอปนำหน้าด้วย cost- เช่น 'cost-daily/2026-12-30.json.gz'
+export const COST_BACKUP_BUCKET = 'cost-backups'
+const COST_PREFIX = 'cost-'
 export const BACKUP_TIERS = ['monthly', 'weekly', 'daily']
 export const TIER_LABEL = { monthly: 'รายเดือน', weekly: 'รายสัปดาห์', daily: 'รายวัน' }
 // ลิงก์ดาวน์โหลดใช้ได้ 60 วินาที (กดแล้วดาวน์โหลดทันที)
@@ -79,11 +82,20 @@ export function offsiteHealth(latest, now = new Date()) {
   return { level: 'ok', text: `ทำสำเนาไป Google Drive ล่าสุด ${when} (ข้อมูลและรูปสินค้าครบ)` }
 }
 
-// 'monthly/2026-12.json.gz' → { tier, key: '2026-12' } ไม่ใช่ไฟล์สำรอง คืน null
+// 'monthly/2026-12.json.gz' → { tier, key: '2026-12', cost: false } ไม่ใช่ไฟล์สำรอง คืน null
 export function parseBackupPath(path) {
-  const match = /^(daily|weekly|monthly)\/(\d{4}-\d{2}(?:-\d{2})?)\.json\.gz$/.exec(path ?? '')
+  const match = /^(cost-)?(daily|weekly|monthly)\/(\d{4}-\d{2}(?:-\d{2})?)\.json\.gz$/.exec(path ?? '')
   if (!match) return null
-  return { tier: match[1], key: match[2] }
+  return { tier: match[2], key: match[3], cost: Boolean(match[1]) }
+}
+
+export const costBackupPath = (path) => COST_PREFIX + path
+
+// path ในแอป → { bucket, path } จริงใน storage
+export function storageLocation(path) {
+  return parseBackupPath(path)?.cost
+    ? { bucket: COST_BACKUP_BUCKET, path: path.slice(COST_PREFIX.length) }
+    : { bucket: BACKUP_BUCKET, path }
 }
 
 // ชื่อที่แสดง: รายเดือน 'ธันวาคม 2569' อื่น ๆ '8 ธ.ค. 2569'
@@ -100,13 +112,13 @@ export function backupFileLabel(path) {
 // ชื่อไฟล์ตอนดาวน์โหลด เช่น ttv-backup-monthly-2026-12.json.gz
 export function downloadFileName(path) {
   const parsed = parseBackupPath(path)
-  return parsed ? `ttv-backup-${parsed.tier}-${parsed.key}.json.gz` : 'ttv-backup.json.gz'
+  return parsed ? `ttv-${parsed.cost ? 'cost-' : ''}backup-${parsed.tier}-${parsed.key}.json.gz` : 'ttv-backup.json.gz'
 }
 
-// รายการไฟล์จาก storage → เรียง รายเดือน > รายสัปดาห์ > รายวัน ใหม่สุดก่อน
+// รายการไฟล์จาก storage → ไฟล์หลักก่อนราคาทุน แล้วเรียง รายเดือน > รายสัปดาห์ > รายวัน ใหม่สุดก่อน
 export function sortBackupFiles(files) {
   const rank = (tier) => BACKUP_TIERS.indexOf(tier)
-  return [...files].sort((a, b) => rank(a.tier) - rank(b.tier) || b.path.localeCompare(a.path))
+  return [...files].sort((a, b) => Number(a.cost ?? false) - Number(b.cost ?? false) || rank(a.tier) - rank(b.tier) || b.path.localeCompare(a.path))
 }
 
 export function formatBytes(bytes) {

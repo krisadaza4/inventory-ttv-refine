@@ -6,7 +6,11 @@
 //   report   → บันทึกผลลง offsite_log
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
-const BACKUP_BUCKET = 'backups'
+// prefix นำหน้าชื่อชั้น: ราคาทุนไปอยู่โฟลเดอร์ database/cost-daily ฯลฯ ใน Drive แยกจากไฟล์หลัก
+const BACKUP_SETS = [
+  { bucket: 'backups', prefix: '' },
+  { bucket: 'cost-backups', prefix: 'cost-' },
+]
 const IMAGE_BUCKET = 'product-images'
 const TIERS = ['daily', 'weekly', 'monthly']
 const URL_TTL = 900 // วินาที
@@ -41,15 +45,17 @@ Deno.serve(async (req) => {
   try {
     if (body.action === 'manifest') {
       const backups = []
-      for (const tier of TIERS) {
-        const { data, error } = await db.storage.from(BACKUP_BUCKET).list(tier, { limit: 1000 })
-        if (error) throw new Error(`อ่านรายการไฟล์สำรอง ${tier} ไม่สำเร็จ: ${error.message}`)
-        const paths = (data ?? []).map((f) => `${tier}/${f.name}`).filter((p) => p.endsWith('.json.gz'))
-        if (paths.length === 0) continue
-        const { data: signed, error: signError } = await db.storage.from(BACKUP_BUCKET).createSignedUrls(paths, URL_TTL)
-        if (signError) throw new Error(`สร้างลิงก์ไฟล์สำรองไม่สำเร็จ: ${signError.message}`)
-        for (const item of signed ?? []) {
-          if (item.signedUrl) backups.push({ path: item.path, url: item.signedUrl })
+      for (const { bucket, prefix } of BACKUP_SETS) {
+        for (const tier of TIERS) {
+          const { data, error } = await db.storage.from(bucket).list(tier, { limit: 1000 })
+          if (error) throw new Error(`อ่านรายการไฟล์สำรอง ${prefix}${tier} ไม่สำเร็จ: ${error.message}`)
+          const paths = (data ?? []).map((f) => `${tier}/${f.name}`).filter((p) => p.endsWith('.json.gz'))
+          if (paths.length === 0) continue
+          const { data: signed, error: signError } = await db.storage.from(bucket).createSignedUrls(paths, URL_TTL)
+          if (signError) throw new Error(`สร้างลิงก์ไฟล์สำรองไม่สำเร็จ: ${signError.message}`)
+          for (const item of signed ?? []) {
+            if (item.signedUrl) backups.push({ path: `${prefix}${item.path}`, url: item.signedUrl })
+          }
         }
       }
 

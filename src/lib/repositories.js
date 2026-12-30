@@ -26,11 +26,14 @@ import {
   BACKUP_BUCKET,
   BACKUP_LOG_COLUMNS,
   BACKUP_TIERS,
+  COST_BACKUP_BUCKET,
   DOWNLOAD_URL_TTL,
   OFFSITE_LOG_COLUMNS,
+  costBackupPath,
   downloadFileName,
   parseBackupPath,
   sortBackupFiles,
+  storageLocation,
   toBackupLog,
   toOffsiteLog,
 } from './autoBackup.js'
@@ -649,13 +652,24 @@ export function createRepository(client) {
     // ไฟล์สำรองทุกชั้น [{ tier, name, path, size, updatedAt }] เรียงรายเดือน > รายสัปดาห์ > รายวัน
     async listBackupFiles() {
       const files = []
-      for (const tier of BACKUP_TIERS) {
-        const { data, error } = await run(() => client.storage.from(BACKUP_BUCKET).list(tier, { limit: 100 }))
-        if (error) return { files: [], error }
-        for (const item of data ?? []) {
-          const path = `${tier}/${item.name}`
-          if (parseBackupPath(path)) {
-            files.push({ tier, name: item.name, path, size: item.metadata?.size ?? null, updatedAt: item.updated_at ?? null })
+      for (const bucket of [BACKUP_BUCKET, COST_BACKUP_BUCKET]) {
+        const cost = bucket === COST_BACKUP_BUCKET
+        for (const tier of BACKUP_TIERS) {
+          const { data, error } = await run(() => client.storage.from(bucket).list(tier, { limit: 100 }))
+          // ผู้ที่ไม่มีสิทธิ์เห็นทุนได้รายการว่าง ถ้าอ่านส่วนราคาทุนพลาด ยังต้องเห็นไฟล์หลัก
+          if (error && !cost) return { files: [], error }
+          for (const item of data ?? []) {
+            const path = `${tier}/${item.name}`
+            if (parseBackupPath(path)) {
+              files.push({
+                tier,
+                cost,
+                name: item.name,
+                path: cost ? costBackupPath(path) : path,
+                size: item.metadata?.size ?? null,
+                updatedAt: item.updated_at ?? null,
+              })
+            }
           }
         }
       }
@@ -664,8 +678,9 @@ export function createRepository(client) {
 
     // ลิงก์ดาวน์โหลดชั่วคราว (ตั้งชื่อไฟล์ให้บอกชั้นและวันที่)
     async getBackupDownloadUrl(path) {
+      const location = storageLocation(path)
       const { data, error } = await run(() =>
-        client.storage.from(BACKUP_BUCKET).createSignedUrl(path, DOWNLOAD_URL_TTL, { download: downloadFileName(path) }),
+        client.storage.from(location.bucket).createSignedUrl(location.path, DOWNLOAD_URL_TTL, { download: downloadFileName(path) }),
       )
       return { url: error ? null : (data?.signedUrl ?? null), error }
     },

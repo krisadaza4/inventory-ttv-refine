@@ -1,6 +1,8 @@
 // ตรรกะล้วนของการสำรองข้อมูลอัตโนมัติ ใช้ทั้งใน Edge Function (Deno) และเทสต์ (Vitest)
 
 export const BUCKET = 'backups'
+// ราคาทุนแยก bucket: Store/QC ดาวน์โหลด "backups" ได้ แต่ห้ามเห็นทุน (ดู supabase/migration_cost_backup.sql)
+export const COST_BUCKET = 'cost-backups'
 export const BACKUP_FORMAT = 'inventory-ttv-backup'
 export const BACKUP_VERSION = 1
 
@@ -23,6 +25,20 @@ export const TABLES = [
   { name: 'floor_features', order: ['id'] },
   { name: 'warehouses', order: ['id'] },
   { name: 'product_warehouses', order: ['product_id', 'warehouse_id'] },
+]
+
+// ห้ามย้ายตารางเหล่านี้ไปรวมใน TABLES
+export const COST_TABLES = [
+  { name: 'product_costs', order: ['product_id'] },
+  { name: 'product_cost_history', order: ['id'] },
+  { name: 'product_cost_lots', order: ['id'] },
+  { name: 'product_cost_lot_history', order: ['id'] },
+]
+
+// prefix = คำนำหน้า path ใน backup_log และใน Google Drive ให้แยกจากไฟล์หลัก
+export const SETS = [
+  { label: 'ข้อมูลหลัก', bucket: BUCKET, prefix: '', tables: TABLES },
+  { label: 'ราคาทุน', bucket: COST_BUCKET, prefix: 'cost-', tables: COST_TABLES },
 ]
 
 const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000

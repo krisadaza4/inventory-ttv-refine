@@ -205,6 +205,9 @@ export default function CostLotsDialog({ row, repository, onChanged, onClose }) 
                   <tr>
                     <th>วันที่ / ล็อต</th>
                     <th className="num">รับเข้า</th>
+                    <th className="num" title="รับเข้า − เหลือ คิดแบบเข้าก่อนออกก่อน">
+                      เบิกออก
+                    </th>
                     <th className="num">เหลือ</th>
                     <th className="num">ทุน/หน่วย</th>
                     <th className="num">มูลค่า</th>
@@ -223,6 +226,7 @@ export default function CostLotsDialog({ row, repository, onChanged, onClose }) 
                         {l.note && <div className="sub">{l.note}</div>}
                       </td>
                       <td className="num" data-label="รับเข้า">{l.qty === null ? <span className="dim">ไม่ระบุ</span> : formatQuantity(l.qty)}</td>
+                      <td className="num" data-label="เบิกออก">{l.issued === null ? <span className="dim">–</span> : formatQuantity(l.issued)}</td>
                       <td className="num" data-label="เหลือ">{l.remaining === 0 ? <span className="dim">หมด</span> : <b>{formatQuantity(l.remaining)}</b>}</td>
                       <td className="num" data-label="ทุน/หน่วย">{formatUnitCost(l.unitCost)}</td>
                       <td className="num" data-label="มูลค่า">{l.remaining === 0 ? <span className="dim">–</span> : formatMoney(l.value)}</td>
@@ -243,6 +247,7 @@ export default function CostLotsDialog({ row, repository, onChanged, onClose }) 
                         <div className="sub">ใช้ราคาเฉลี่ยของทุกล็อตไปก่อน</div>
                       </td>
                       <td className="num dim" data-label="รับเข้า">–</td>
+                      <td className="num dim" data-label="เบิกออก">–</td>
                       <td className="num" data-label="เหลือ">
                         <b>{formatQuantity(row.extraQty)}</b>
                       </td>

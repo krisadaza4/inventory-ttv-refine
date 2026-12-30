@@ -1019,11 +1019,28 @@ describe('ไฟล์สำรองอัตโนมัติ', () => {
       ],
     }
     const client = withStorage(fakeClient(), { list: (tier) => ({ data: byTier[tier], error: null }) })
+    const from = client.storage.from
+    // ผู้ใช้ที่ไม่เห็นทุน: bucket ราคาทุนคืนรายการว่าง
+    client.storage.from = (bucket) => (bucket === 'cost-backups' ? { list: async () => ({ data: [], error: null }) } : from(bucket))
     const { files, error } = await createRepository(client).listBackupFiles()
     expect(error).toBeNull()
     expect(files.map((f) => f.path)).toEqual(['monthly/2026-12.json.gz', 'daily/2026-12-08.json.gz', 'daily/2026-12-07.json.gz'])
     expect(files[0]).toMatchObject({ tier: 'monthly', size: 155058 })
     expect(storageCalls(client).every(([, bucket]) => bucket === 'backups')).toBe(true)
+  })
+
+  it('ผู้ที่เห็นทุนได้ไฟล์ราคาทุนต่อท้าย และลิงก์ชี้ไป bucket ราคาทุน', async () => {
+    const client = withStorage(fakeClient(), {
+      list: (tier) => ({ data: tier === 'daily' ? [{ name: '2026-12-30.json.gz' }] : [], error: null }),
+      createSignedUrl: { data: { signedUrl: 'https://x/c' }, error: null },
+    })
+    const { files } = await createRepository(client).listBackupFiles()
+    expect(files.map((f) => [f.path, f.cost])).toEqual([
+      ['daily/2026-12-30.json.gz', false],
+      ['cost-daily/2026-12-30.json.gz', true],
+    ])
+    await createRepository(client).getBackupDownloadUrl('cost-daily/2026-12-30.json.gz')
+    expect(storageCalls(client).at(-1).slice(1, 4)).toEqual(['cost-backups', 'createSignedUrl', 'daily/2026-12-30.json.gz'])
   })
 
   it('อ่านรายการไม่ได้ คืน error เป็นข้อความไทย', async () => {

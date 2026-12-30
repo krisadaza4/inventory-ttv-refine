@@ -21,11 +21,15 @@ flowchart LR
 | รายสัปดาห์ | `weekly/YYYY-MM-DD.json.gz` | วันอาทิตย์ | 8 ไฟล์ |
 | รายเดือน | `monthly/YYYY-MM.json.gz` | วันที่ 1 | 12 ไฟล์ |
 
+ราคาทุน (`product_costs`, `product_cost_history`, `product_cost_lots`, `product_cost_lot_history`) แยกไปอยู่ bucket `cost-backups` ชั้นและจำนวนไฟล์เท่ากัน (v1.47.0, `supabase/migration_cost_backup.sql`)
+เพราะ Store/QC ดาวน์โหลด bucket `backups` ได้ ห้ามย้ายตารางทุนไปรวมใน `TABLES` ใน `backup_log` และแอป path ขึ้นต้นด้วย `cost-` เช่น `cost-daily/2026-12-30.json.gz`
+
 ถ้าชั้นไหนยังไม่มีไฟล์เลย (เช่น ตอนเพิ่งเริ่มใช้) ระบบเขียนชั้นนั้นทันทีโดยไม่ต้องรอวัน
 
 **ความปลอดภัย**
 - bucket `backups` เป็นแบบส่วนตัว อ่านได้เฉพาะ admin / store_qc ผ่าน signed URL ไม่มี policy เขียน (มีแต่ service role ที่เขียนได้)
 - Edge Function deploy แบบ `verify_jwt = false` แต่ตรวจ header `x-backup-token` กับค่า `backup_cron_token` ใน Vault ผ่าน `backup_token_valid()` (เรียกได้เฉพาะ service role) คนนอกเรียกได้แค่ 401
+- bucket `cost-backups` อ่านได้เฉพาะผู้ที่ผ่าน `can_view_costs()` (Developer, MD, ฝ่ายบัญชี)
 - `backup_log` อ่านได้เฉพาะ admin / store_qc เขียนไม่ได้จากแอป
 
 **สิ่งที่ไม่อยู่ในไฟล์สำรอง:** รูปสินค้า (bucket `product-images`) และบัญชีผู้ใช้ (`auth.users` จัดการใน Supabase Dashboard)
@@ -82,5 +86,8 @@ on conflict (id) do nothing;
 ```
 
 ทำซ้ำกับตารางอื่น (เปลี่ยนชื่อตารางและ `on conflict` ตาม primary key) ถ้าต้องการให้ตรงกับไฟล์ทั้งหมด ให้ล้างตารางก่อนแล้วค่อยเติม — ปรึกษาผู้ดูแลระบบก่อนทุกครั้ง
+
+**ราคาทุน:** กู้ตารางหลักให้เสร็จก่อน แล้วใช้ไฟล์ `cost-…` วันเดียวกัน เติม `product_costs` และ `product_cost_lots` ก่อน
+จากนั้นล้างตารางประวัติ (trigger เพิ่งเขียนแถวใหม่ตอนเติม) แล้วเติม `product_cost_history` / `product_cost_lot_history` ด้วย `overriding system value` (`id` เป็น identity) — ยังไม่เคยซ้อม
 
 **ทดสอบแล้ว (2026-12-08):** สำรองจริง 1 รอบ ไฟล์ 155 KB, จำนวนแถวในไฟล์ตรงกับฐานข้อมูลทุกตาราง (Edge Function ตรวจเองหลังเขียน) และเติม `products` 617 แถว / `stock_movements` 944 แถว ผ่าน `jsonb_populate_recordset` ลงตารางชั่วคราว ได้ข้อมูลตรงทุกแถว

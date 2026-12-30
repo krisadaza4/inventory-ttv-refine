@@ -7,6 +7,7 @@ import {
   offsiteHealth,
   parseBackupPath,
   sortBackupFiles,
+  storageLocation,
   toBackupLog,
   toOffsiteLog,
 } from './autoBackup.js'
@@ -37,8 +38,8 @@ describe('backupHealth', () => {
 
 describe('ชื่อไฟล์', () => {
   it('อ่านชั้นและวันที่จาก path', () => {
-    expect(parseBackupPath('monthly/2026-12.json.gz')).toEqual({ tier: 'monthly', key: '2026-12' })
-    expect(parseBackupPath('daily/2026-12-08.json.gz')).toEqual({ tier: 'daily', key: '2026-12-08' })
+    expect(parseBackupPath('monthly/2026-12.json.gz')).toEqual({ tier: 'monthly', key: '2026-12', cost: false })
+    expect(parseBackupPath('daily/2026-12-08.json.gz')).toEqual({ tier: 'daily', key: '2026-12-08', cost: false })
     expect(parseBackupPath('other/x.txt')).toBeNull()
   })
 
@@ -49,6 +50,13 @@ describe('ชื่อไฟล์', () => {
 
   it('ชื่อไฟล์ดาวน์โหลดบอกชั้นและวันที่', () => {
     expect(downloadFileName('monthly/2026-12.json.gz')).toBe('ttv-backup-monthly-2026-12.json.gz')
+  })
+
+  it('ไฟล์ราคาทุน (cost-) อยู่คนละ bucket และชื่อไฟล์ต่างกัน', () => {
+    expect(parseBackupPath('cost-daily/2026-12-30.json.gz')).toEqual({ tier: 'daily', key: '2026-12-30', cost: true })
+    expect(downloadFileName('cost-daily/2026-12-30.json.gz')).toBe('ttv-cost-backup-daily-2026-12-30.json.gz')
+    expect(storageLocation('cost-daily/2026-12-30.json.gz')).toEqual({ bucket: 'cost-backups', path: 'daily/2026-12-30.json.gz' })
+    expect(storageLocation('daily/2026-12-30.json.gz')).toEqual({ bucket: 'backups', path: 'daily/2026-12-30.json.gz' })
   })
 })
 

@@ -135,7 +135,9 @@ export function allocateLots(onHand, lots) {
   }
   const allocated = sorted.map((lot) => {
     const remaining = remainingOf.get(lot)
-    return { ...lot, remaining, value: round2(remaining * lot.unitCost) }
+    // เบิกออก = รับเข้า − เหลือ (ล็อตไม่ระบุจำนวนรับเข้าจึงไม่ทราบ)
+    const issued = lot.qty === null ? null : round2(lot.qty - remaining)
+    return { ...lot, issued, remaining, value: round2(remaining * lot.unitCost) }
   })
   const extraCost = left > 0 ? averageLotCost(lots) : null
   const extraValue = extraCost === null ? 0 : round2(left * extraCost)

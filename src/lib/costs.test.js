@@ -69,6 +69,7 @@ describe('allocateLots', () => {
       ['a1', 100, 25000],
     ])
     expect(r).toMatchObject({ value: 81000, extraQty: 0 })
+    expect(r.lots.map((l) => l.issued)).toEqual([0, 400])
   })
 
   it('ของเกินจำนวนรับเข้า: ส่วนเกินใช้ราคาเฉลี่ยถ่วงน้ำหนัก', () => {
@@ -79,6 +80,7 @@ describe('allocateLots', () => {
   it('ล็อตไม่ระบุจำนวน รับส่วนที่เหลือทั้งหมด', () => {
     const r = allocateLots(150, [lot('old', 'p', '2025-01-01', null, 10), lot('new', 'p', '2026-01-01', 100, 20)])
     expect(r.lots.map((l) => l.remaining)).toEqual([100, 50])
+    expect(r.lots.map((l) => l.issued)).toEqual([0, null])
     expect(r).toMatchObject({ value: 2500, extraQty: 0 })
     // วันที่ใหม่กว่าก็ไม่แย่งของจากล็อตที่ระบุจำนวน
     const newest = allocateLots(150, [lot('open', 'p', '2026-12-01', null, 10), lot('known', 'p', '2026-01-01', 100, 20)])

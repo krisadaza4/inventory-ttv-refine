@@ -34,6 +34,7 @@ flowchart LR
 TTV-Stock Backup/
   database/daily/2026-12-10.json.gz   ← ไฟล์เดียวกับ bucket backups
   database/weekly/...  database/monthly/...
+  database/cost-daily/...  cost-weekly/...  cost-monthly/...  ← ราคาทุน (ข้อมูลลับ แชร์โฟลเดอร์นี้เฉพาะผู้ที่เห็นทุนได้)
   images/<product-id>__<timestamp>.jpg  ← path ใน bucket แทน / ด้วย __ (รูปที่ถูกแทนที่ เก็บเป็น .old-<เวลา>)
   users/users-latest.json              ← id + อีเมลผู้ใช้ ไม่มีรหัสผ่าน
 ```
@@ -109,7 +110,8 @@ npx vite preview --host --port 4173
    `migration_product_avg_sales` → `migration_repair` → `migration_legacy_sku` → `migration_warehouses` →
    `migration_roles` → `migration_batch_issue` → `migration_pdf_issue` → `migration_bundles` →
    `migration_delete_products` → `migration_shelf_map` → `migration_shelf_3d` → `migration_shelf_rack_direction` →
-   `migration_shelf_floor` → `migration_auto_backup` → `migration_shelf_colors` → `migration_offsite_drive`
+   `migration_shelf_floor` → `migration_auto_backup` → `migration_shelf_colors` → `migration_offsite_drive` → ไฟล์ที่เพิ่มหลัง v1.31.0 (ดูลำดับจาก `git log --reverse --diff-filter=A -- supabase`)
+   โดย `migration_cost_backup` ต้องอยู่หลัง `migration_product_costs`
    - ใน `migration_auto_backup.sql` แก้ URL `pgzmfiuyhpgvnfypnvxx` เป็น ref ของโปรเจกต์ใหม่ก่อนรัน
    - **ยังไม่เคยซ้อมรันครบชุดบนโปรเจกต์ว่าง** ถ้าไฟล์ไหน error ให้แก้ตามข้อความแล้วรันต่อ (ทุกไฟล์รันซ้ำได้)
    - อย่ารัน `reset_products.sql`, `add_user.sql`, `rls_check*.sql` ในขั้นนี้
