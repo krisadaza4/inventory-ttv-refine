@@ -43,7 +43,10 @@ function LotForm({ product, lot, repository, onSaved, onCancel }) {
   const formRef = useRef(null)
 
   // หลายล็อต ฟอร์มอยู่ใต้ตาราง: เลื่อนให้เห็นทันที
-  useEffect(() => formRef.current?.scrollIntoView({ block: 'nearest' }), [])
+  // ต้องมีปีกกา: Chrome รุ่นใหม่คืน Promise จาก scrollIntoView ถ้าส่งคืนออกไป React จะเรียกเป็น cleanup แล้วแอปพังทั้งหน้า
+  useEffect(() => {
+    formRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
 
   const save = async (e) => {
     e.preventDefault()
